@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read   # workflows can never push, approve or merge
+
 jobs:
   test:
     runs-on: ${{ matrix.os }}
