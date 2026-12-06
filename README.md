@@ -107,7 +107,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute and how to raise an
 
 ## Open tasks
 
-Want to help? [TASKS.md](TASKS.md) lists what is open, split into now, next and later, with an easy starting point for newcomers. Tasks live as [issues labelled `task`](https://github.com/denny771/agents-usage-guard/issues?q=is%3Aissue+is%3Aopen+label%3Atask): comment "I'll take this" to claim one.
+Want to help? [TASKS.md](TASKS.md) lists what is open, split into now, next and later, with an easy starting point for newcomers. Tasks live as [issues labelled `task`](https://github.com/denny771/agents-usage-guard/issues?q=is%3Aissue+is%3Aopen+label%3Atask): comment "I'll take this" to claim one. The [task board](https://github.com/users/denny771/projects/1) shows them by status.
 
 ## For contributors and their agents
 
