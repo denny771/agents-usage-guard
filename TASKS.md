@@ -2,7 +2,8 @@
 
 Pick something, claim it, build it. This list mirrors the roadmap in [PLAN.md](PLAN.md). Each task becomes a GitHub issue with the label `task`; the issue is the source of truth for who has it.
 
-- **Board:** [Issues labelled `task`](https://github.com/denny771/agents-usage-guard/issues?q=is%3Aissue+is%3Aopen+label%3Atask) (open) and [`help wanted`](https://github.com/denny771/agents-usage-guard/labels/help%20wanted).
+- **Board:** the public [task board](https://github.com/users/denny771/projects/1) shows every task by status. New issues labelled `task` appear on it automatically.
+- **List:** [Issues labelled `task`](https://github.com/denny771/agents-usage-guard/issues?q=is%3Aissue+is%3Aopen+label%3Atask) (open) and [`help wanted`](https://github.com/denny771/agents-usage-guard/labels/help%20wanted).
 - **Not sure where to start:** take a task marked **Easy**. They need no deep knowledge of the code.
 
 ## How to take a task
