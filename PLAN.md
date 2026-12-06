@@ -120,6 +120,16 @@ Done when
 - Docs site or README sections: install per OS, per-agent notes, troubleshooting, "what it cannot do".
 - CONTRIBUTING, SECURITY.md (private disclosure address), issue templates, code of conduct.
 
+## 4a. Owner requirements folded into the releases
+
+Source of truth: `.agents/shared/REQUIREMENTS.md` (R1-R11). Where each lands:
+
+- **v0.2:** `aug setup` (one command, plain-language questions, `--yes`, self-test, one-screen summary); separate warn levels per window (`warn_5h`, `warn_7d`, old `warn` kept as fallback); Codex.
+- **v0.3:** dashboard per `.agents/shared/DASHBOARD.md` (per-provider cards, separate 5h/7d inputs, preferred port 47615 then +1 until one binds, loopback only, security tests).
+- **v0.4:** efficiency budgets measured and enforced (hook under 150 ms, dashboard under 30 MB, page under 50 KB); `doctor` reports admin-policy restrictions read-only.
+- **v0.6 (new):** scopes per `.agents/shared/SCOPES.md`: local and global (admin-run only), stricter-wins resolution, never crossing admin rules.
+- **Gate before v1.0:** the legal checklist in `.agents/shared/LEGAL.md` (OAuth decision, terms check, disclaimers, lawyer review if wanted); name policy in `TRADEMARKS.md`; secrets check in CI and git hooks (done).
+
 ## 5. Test strategy
 
 - **Unit**: threshold boundaries (79/80, 84/85), window expiry, stale rules, parsers against saved real samples (anonymized fixtures only).

@@ -12,6 +12,12 @@
 - **Merge-only edits** of agent settings files. Back up first, refuse invalid JSON, keep unrelated keys, be idempotent.
 - **No secrets in logs, output or tests.** Tokens are read per call and never stored.
 
+## Secrets and admin rules
+
+- `.agents/.secrets/` is never committed. `python .agents/scripts/check_secrets.py` must pass; enable hooks with `git config core.hooksPath .githooks`. If a secret reaches chat, a log or a commit, tell the owner to revoke it.
+- Never cross admin rules: no elevation, no writes to managed or system locations unless the user explicitly runs `--scope global` in a shell they elevated, never edit or work around managed settings. Details: `SCOPES.md`.
+- Legal rules in `LEGAL.md` apply to every change.
+
 ## Switches (keep working through 0.x)
 
 Override file `~/.agents-usage-guard/override` or env `AGENTS_USAGE_GUARD_OFF=1`. Legacy aliases accepted: `~/.claude/usage-guard/override` and `CLAUDE_GUARD_OFF=1`. `aug on` clears all of them. `status` and `doctor` show which switch is active.

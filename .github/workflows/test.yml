@@ -19,3 +19,5 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Run tests
         run: python -I -m unittest discover -s tests -v
+      - name: Secrets check
+        run: python .agents/scripts/check_secrets.py

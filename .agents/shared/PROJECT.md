@@ -23,4 +23,6 @@ v0.1 in progress on branch `feat/v0.1` (uncommitted until the maintainer asks). 
 - Windows, macOS and Linux are all first-class.
 - Gemini is blocked until it exposes a readable quota (see `gemini/CONTEXT.md`).
 - Similar tools exist (claude-ration, vickingur/usage-guard, agent-layer-mcp/usage-guard, codex-usage-guard). Be neutral about them in docs.
+- License: MIT for the code, plus a name policy (`TRADEMARKS.md`): anyone may use, build on and sell it, but modified or rebranded versions must use a different name. Owner requirements: `REQUIREMENTS.md`. Legal guardrails: `LEGAL.md`.
+- Admin rules are never crossed and normal use needs no admin rights (`SCOPES.md`). Only the user scope exists today.
 - No Claude/AI attribution lines in commits or PRs. Git identity is set per repo, never globally.

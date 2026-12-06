@@ -12,6 +12,12 @@ Local-only place for keys and tokens, stored like a `.env` file, so you and your
 
 Everything in this folder except this README and `.env.example` is git-ignored (see the root `.gitignore`).
 
+## Never pushed
+
+- `.gitignore` ignores everything here except this README and `.env.example`.
+- `python .agents/scripts/check_secrets.py` fails if anything else here is tracked or if a key-looking value is in a tracked file (it prints file names, never values). CI runs it.
+- Enable the git hooks once per clone so commits and pushes are checked automatically: `git config core.hooksPath .githooks`
+
 ## Rules for agents
 
 - Never `cat`, read, print, log, echo or paste `.env` or any value from it. Do not ask the user to paste a secret into chat.
