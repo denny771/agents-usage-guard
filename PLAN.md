@@ -16,7 +16,7 @@ Status: plan only. Facts about other tools' hooks and usage sources come from do
 
 1. **Unknown means allow.** No data, stale-expired window, or any internal error: allow, exit 0, no noise.
 2. **Honest about blindness.** `status` and `doctor` always say which source is live and how old it is. A guard that sees nothing must say so loudly.
-3. **No credentials by default.** Token-based providers are opt-in, read the token per call, never log or store it.
+3. **No credentials, no network.** Token-based sources were removed (2026-12-06); do not add them back without the owner's written approval.
 4. **Zero runtime dependencies** (Python 3.9+ standard library). One file layout works on all three OSes.
 5. **Fully removable.** Uninstall removes only our entries and leaves a backup; `--purge` removes files.
 6. **Instant override.** File switch + env var + CLI + dashboard, all equivalent, effective on the next hook call.
@@ -58,7 +58,7 @@ Hook commands call the absolute interpreter path (`sys.executable` at install ti
 ### v0.1 Claude hard stop, three OSes (starting point: existing code)
 Scope
 - Refactor current scripts into core + claude provider + claude adapter under the new state dir; keep the old `~/.claude/usage-guard` path working via migration.
-- Claude providers: statusline snapshot, `~/.claude.json` cache, Claude Desktop `plan-usage-history.json` (check the real file format first; ours had a `samples[].u` object and was ~11 h old), opt-in OAuth endpoint.
+- Claude providers: statusline snapshot, `~/.claude.json` cache, Claude Desktop `plan-usage-history.json` (check the real file format first; ours had a `samples[].u` object and was ~11 h old).
 - Hooks: UserPromptSubmit (`decision: block`), PreToolUse matcher `*` (`permissionDecision: deny` + `continue: false`), warn note via `systemMessage` + `additionalContext`.
 - CLI: `status`, `on`, `off`, `set <agent> <5h|7d|warn> <n>`, `install`, `uninstall [--purge]`, `doctor`.
 - Skill file (`SKILL.md`) installed for Claude.
@@ -128,7 +128,7 @@ Source of truth: `.agents/shared/REQUIREMENTS.md` (R1-R11). Where each lands:
 - **v0.3:** dashboard per `.agents/shared/DASHBOARD.md` (per-provider cards, separate 5h/7d inputs, preferred port 47615 then +1 until one binds, loopback only, security tests).
 - **v0.4:** efficiency budgets measured and enforced (hook under 150 ms, dashboard under 30 MB, page under 50 KB); `doctor` reports admin-policy restrictions read-only.
 - **v0.6 (new):** scopes per `.agents/shared/SCOPES.md`: local and global (admin-run only), stricter-wins resolution, never crossing admin rules.
-- **Gate before v1.0:** the legal checklist in `.agents/shared/LEGAL.md` (OAuth decision, terms check, disclaimers, lawyer review if wanted); name policy in `TRADEMARKS.md`; secrets check in CI and git hooks (done).
+- **Gate before v1.0:** the legal checklist in `.agents/shared/LEGAL.md` (terms check, disclaimers, lawyer review if wanted); name policy in `TRADEMARKS.md`; secrets check in CI and git hooks (done).
 
 ## 5. Test strategy
 
@@ -143,7 +143,7 @@ Source of truth: `.agents/shared/REQUIREMENTS.md` (R1-R11). Where each lands:
 
 | Risk | Mitigation |
 |---|---|
-| No live usage source (e.g., Claude desktop) | `doctor` says so; use desktop cache file; keep opt-in OAuth; fail open |
+| No live usage source (e.g., Claude desktop) | `doctor` says so; use desktop cache file; no token or network source (removed); fail open |
 | Vendors change undocumented formats | Fixture-based parser tests; "source health" check; fail open with a visible warning |
 | Hooks are bypassable / incomplete | Document as guardrail; do not claim hard security |
 | Dashboard becomes an attack surface | Section 4 v0.3 requirements; keep it optional |

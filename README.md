@@ -45,7 +45,7 @@ Run `python ~/.agents-usage-guard/app/aug.py <command>` (alias it to `aug` if yo
 | `status` | switch state, thresholds, current usage, source and age |
 | `usage` | usage as JSON, or `unknown` |
 | `off` / `on` | turn the guard off (creates an override file) / on again |
-| `set claude 5h 70` | change a threshold (`5h`, `7d`, `warn`); also `oauth on\|off`, `enabled on\|off` |
+| `set claude 5h 70` | change a threshold (`5h`, `7d`, `warn`); also `enabled on\|off` |
 | `install` / `uninstall [--purge]` | add or remove the hooks |
 | `doctor` | check the installation and every usage source, and say what is blind |
 
@@ -57,12 +57,12 @@ Settings live in `~/.agents-usage-guard/config.json`.
 
 ## Where the usage numbers come from (read this)
 
-Anthropic does not document a usage API, and hooks do not receive usage data. Candidate sources, all optional:
+Anthropic does not document a usage API, and hooks do not receive usage data. Candidate sources (all local files, all optional):
 
 1. **Status line snapshot.** Claude Code passes official `rate_limits` data to the status line command only; `--statusline` saves it for the hooks. Works in the terminal CLI. **On the desktop app (tested on Windows) the status line did not provide it.**
 2. **Claude desktop cache** (`plan-usage-history.json`). Has 5-hour and weekly percentages but no reset times, so it is used only while fresh (10 minutes). Windows layout verified; the macOS and Linux locations are unverified guesses.
 3. **The last usage response Claude Code keeps in `~/.claude.json`.** Used while its window is still open, because usage only rises inside a window (an old reading can only under-count). A window whose reset time has passed is treated as unknown.
-4. **Usage endpoint with your OAuth token (`aug set claude oauth on`).** **Off by default, and risky:** the endpoint is undocumented, and Anthropic's terms are reported to limit subscription tokens to its own products, so using it may breach them. Read `.agents/shared/LEGAL.md` first. This path has not been tested against a live account. The token is read per call and never printed, logged or stored.
+There is deliberately **no** source that logs in with your account token or calls a provider's servers: Anthropic's terms are reported to limit subscription tokens to its own products, so we left it out. The guard makes no network calls.
 
 When several sources are usable, the highest value per window wins. Results are cached for 60 seconds.
 

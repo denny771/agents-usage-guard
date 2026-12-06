@@ -12,7 +12,7 @@ ENV_FAKE = "AGENTS_USAGE_GUARD_FAKE"
 LEGACY_ENV_OFF = "CLAUDE_GUARD_OFF"     # 0.x alias, from the first prototype
 LEGACY_ENV_FAKE = "USAGE_GUARD_FAKE"    # 0.x alias, tests only
 
-DEFAULT_AGENT = {"enabled": True, "stop_5h": 80, "stop_7d": 85, "warn": 60, "oauth": False}
+DEFAULT_AGENT = {"enabled": True, "stop_5h": 80, "stop_7d": 85, "warn": 60}
 AGENTS = ("claude",)
 
 
@@ -115,7 +115,6 @@ def load_config():
             "stop_5h": _pct(a.get("stop_5h"), DEFAULT_AGENT["stop_5h"]),
             "stop_7d": _pct(a.get("stop_7d"), DEFAULT_AGENT["stop_7d"]),
             "warn": _pct(a.get("warn"), DEFAULT_AGENT["warn"]),
-            "oauth": a.get("oauth") is True,
         }
     return cfg
 

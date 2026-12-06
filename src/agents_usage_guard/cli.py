@@ -46,7 +46,7 @@ def cmd_status(args):
     for name, a in cfg["agents"].items():
         installed = bool(settings and [c for _, c in adapter.installed_commands(settings) if adapter.HOOK_MARK in c])
         print(f"\n{name}: {'enabled' if a['enabled'] else 'disabled'}, hooks {'installed' if installed else 'NOT installed'}")
-        print(f"  stop at 5h >= {a['stop_5h']:g}%, 7d >= {a['stop_7d']:g}%; warn at {a['warn']:g}%; oauth {'on' if a['oauth'] else 'off'}")
+        print(f"  stop at 5h >= {a['stop_5h']:g}%, 7d >= {a['stop_7d']:g}%; warn at {a['warn']:g}%")
         u = provider.get_usage(cfg)
         if not u:
             print("  usage: unknown (every call is allowed). Run `doctor` to see why.")
@@ -79,12 +79,12 @@ def cmd_off(args):
     return 0
 
 
-KEYS = {"5h": "stop_5h", "7d": "stop_7d", "warn": "warn", "oauth": "oauth", "enabled": "enabled"}
+KEYS = {"5h": "stop_5h", "7d": "stop_7d", "warn": "warn", "enabled": "enabled"}
 
 
 def cmd_set(args):
     key = KEYS[args.key]
-    if key in ("oauth", "enabled"):
+    if key == "enabled":
         if args.value not in ("on", "off"):
             print(f"{args.key} takes on or off.", file=sys.stderr)
             return 2
@@ -190,7 +190,7 @@ def cmd_doctor(args):
             line("warn", f"source {name}: found but not usable ({_age(r['observed_at'], now)}; window over or no reset time)")
     if not live:
         line("warn", "no live usage source: the guard sees nothing and allows everything. "
-                     "Use the terminal CLI with the status line, or `aug set claude oauth on`.")
+                     "Use the terminal CLI with `python install.py --statusline`.")
     return 0
 
 
