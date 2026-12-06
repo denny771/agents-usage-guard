@@ -19,3 +19,10 @@ Sources: Codex hooks docs (read through a summary), the Hiosdra/codex-usage-guar
 ## Open questions
 
 Do the Codex desktop app and IDE extension run command hooks (docs unclear for the IDE)? Is hook behavior on Windows as documented? Exact current field names.
+
+## Credentials and terms (read 2026-12-06)
+
+- `~/.codex/auth.json` holds access tokens (the docs say to treat it like a password). The guard never reads it, never uses a token and never copies one. `codex app-server` reads the limits with the user's own sign-in; our code only receives the percentages.
+- No Codex doc read so far restricts third-party tools reading local session or rate-limit data, but silence is not permission. See the terms record in `.agents/shared/LEGAL.md`.
+- The docs do not say where Codex stores rate-limit data locally. Confirm against real session files before shipping.
+
