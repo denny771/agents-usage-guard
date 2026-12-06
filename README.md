@@ -2,7 +2,7 @@
 
 A hard stop for coding agents (Claude Code now; Codex and others planned) when your subscription usage crosses a percentage you choose, so some quota is kept for your chats.
 
-> **Status: v0.1 in progress.** Only Claude Code is implemented. It is tested on Windows with fake usage data; macOS and Linux are covered by a CI workflow that has not run yet. Codex, a control dashboard and more are planned: see [PLAN.md](PLAN.md). Nothing here has been published or released.
+> **Status: v0.1.0, first working cut (Claude Code only).** Tested on Windows, including a live stop in a real Claude Code session. macOS and Linux are covered by a CI workflow but have not been tried on real machines. Codex, a control dashboard and more are planned: see [PLAN.md](PLAN.md). Early software: check `aug doctor` to see whether your setup gives the guard any usage data.
 
 ## Who this is for
 
@@ -71,7 +71,7 @@ When several sources are usable, the highest value per window wins. Results are 
 ## Hook formats used
 
 - `UserPromptSubmit` (no matcher): block with `{"decision":"block","reason":"..."}`; warn with `systemMessage` (to you) plus `hookSpecificOutput.additionalContext` (to Claude).
-- `PreToolUse` with `"matcher": "*"`: `{"continue": false, "stopReason": "...", "hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "..."}}`. Per the hooks docs, `continue: false` alone does not block a tool call, so `deny` is what blocks. How the two interact when sent together is not documented, and a live stop has not yet been observed.
+- `PreToolUse` with `"matcher": "*"`: `{"continue": false, "stopReason": "...", "hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "..."}}`. Per the hooks docs, `continue: false` alone does not block a tool call, so `deny` is what blocks. Sent together with `continue: false`, a live stop was observed on Windows: the tool call was denied and the turn ended.
 - Hook timeout 10 s. Hooks always exit 0 and print nothing on any internal error. The installed command ends in `|| true` because a missing script would otherwise exit 2, and exit 2 blocks everything.
 - The installed command is quoted for Git Bash, the default hook shell on Windows.
 
