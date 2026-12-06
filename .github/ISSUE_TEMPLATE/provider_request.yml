@@ -1,0 +1,15 @@
+name: Support another coding agent
+description: Ask for a new provider (Codex, Gemini, others)
+labels: [provider]
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and version
+    validations: {required: true}
+  - type: textarea
+    id: hooks
+    attributes:
+      label: How can it be stopped, and where does its usage come from?
+      description: Link official docs only. We do not scrape, reuse tokens or reverse engineer (see .agents/shared/LEGAL.md).
+    validations: {required: true}
