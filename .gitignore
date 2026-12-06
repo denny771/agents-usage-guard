@@ -9,3 +9,4 @@ override
 .agents/.secrets/*
 !.agents/.secrets/README.md
 !.agents/.secrets/.env.example
+.coverage

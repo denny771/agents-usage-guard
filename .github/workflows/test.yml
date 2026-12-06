@@ -24,3 +24,17 @@ jobs:
         run: python -I -m unittest discover -s tests -v
       - name: Secrets check
         run: python .agents/scripts/check_secrets.py
+
+  coverage:   # report only, not a required check yet (see .agents/shared/MERGE_GATE.md)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Measure coverage
+        run: |
+          python -m pip install coverage
+          python -m coverage run --source=src/agents_usage_guard -m unittest discover -s tests
+          python -m coverage report
+
