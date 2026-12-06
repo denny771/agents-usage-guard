@@ -45,12 +45,21 @@ A local tool that reads usage numbers for the user's own account and stops the u
 ## Before any public release (checklist)
 
 - [x] OAuth decision: source removed (2026-12-06).
-- [ ] Read the current provider terms for each shipped provider and record the date and result here.
-- [ ] README has the "unofficial" disclaimer, the honest limits, and the "who this is for" section.
-- [ ] No vendor logos or names in package, CLI or repo name.
-- [ ] `python .agents/scripts/check_secrets.py` passes; no secrets or personal data in history.
+- [ ] Read the current provider terms for each shipped provider and record the date and result here. First reading done by an agent on 2026-12-06 (record below); the owner still has to read and confirm.
+- [x] README has the "unofficial" disclaimer, the honest limits, and the "who this is for" section (checked 2026-12-06).
+- [x] No vendor logos or names in package, CLI or repo name (checked 2026-12-06).
+- [x] `python .agents/scripts/check_secrets.py` passes (57 files, 2026-12-06). History holds only the owner's own commit author names and emails, which the owner chose.
 - [x] LICENSE present; CONTRIBUTING and SECURITY.md added.
 - [ ] Lawyer review if the owner wants real assurance.
+
+## Terms reading record (2026-12-06, by an agent; not legal advice, owner to confirm)
+
+Our Claude provider reads only local files, uses no OAuth token and makes no network calls (a test enforces it).
+
+- **Claude Code legal and compliance page** (no date shown): OAuth is for the subscriber's own use; products must not route requests through subscription credentials or collect or intermediate session tokens. Not applicable, we do neither. Hooks and usage info are not mentioned.
+- **Anthropic Consumer Terms** (effective 2025-10-08): section 3 bars accessing the Services by bots or scripts except with an API key. We do not access the Services. Credential sharing is barred; we never see credentials.
+- **OpenAI Terms of Use** (effective 2026-01-01): bars programmatically extracting data or Output and circumventing rate limits. Reading local session files is not addressed. Our rule is to read only rate-limit fields, never prompts or output, and never circumvent a limit (we only stop earlier). Codex FAQ has no date. The row-terms page and Codex developer docs were not read.
+- **Gemini:** not read (blocked, not shipped).
 
 ## Sources (verify yourself; several are secondary reporting)
 
