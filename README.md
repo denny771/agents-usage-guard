@@ -26,6 +26,18 @@ Python 3.9+, standard library only. No dependencies.
 
 Blocked messages show the current %, the reset time, and that the agent is paused to save quota for chats.
 
+## Your data never leaves your computer
+
+This tool works with your own provider accounts, so privacy is a hard rule, not a feature:
+
+- **No network calls.** The guard, the installer and the commands never connect to the internet. Nothing is sent to the author, to a server of ours, or to any third party. There is no telemetry, analytics, crash reporting or update check. (The only thing the installer runs is our own hook command, locally, as a self-test.)
+- **Your provider tokens stay yours.** We do not read, copy, store or send your access tokens, API keys, login files or keychain entries. The guard never asks for them.
+- **Your personal information is not touched.** We do not read your prompts, conversations, code or account details. The only numbers we read are your usage percentages and reset times, from files the agent already keeps on your computer.
+- **What we store**, all in `~/.agents-usage-guard/` on your machine: your settings, a short-lived cache of the usage numbers, and the on/off override. Delete it any time with `aug uninstall --purge`.
+- **Your agent talks to its own provider as it always did.** That traffic belongs to the agent, not to this tool, and we do not intercept or change it.
+
+A test fails the build if network or token code is added to the Claude provider. You can check the code yourself: it is small, standard library only.
+
 ## Install
 
 ```
