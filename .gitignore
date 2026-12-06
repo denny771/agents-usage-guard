@@ -4,3 +4,8 @@ cache.json
 statusline_snapshot.json
 override
 *.bak-usage-guard
+
+# Local secrets: only the README and the example are tracked
+.agents/.secrets/*
+!.agents/.secrets/README.md
+!.agents/.secrets/.env.example
