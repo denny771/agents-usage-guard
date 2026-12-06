@@ -15,6 +15,16 @@ This is **not a professional developer kit.** It is for ordinary subscribers who
 
 Python 3.9+, standard library only. No dependencies.
 
+## Supported providers and how each is stopped
+
+| Agent | Status | How it is stopped | Where usage comes from |
+|---|---|---|---|
+| Claude Code (CLI and desktop app) | **Working (v0.1.0)** | Official hooks: prompts are blocked and every tool call is denied | Local files only (see below); on some setups none is live, then nothing is stopped |
+| OpenAI Codex | Planned (v0.2) | Its hooks, once verified | Its own local interface, to be verified |
+| Google Gemini / Antigravity | Blocked | Hooks exist, but no usable usage source yet | None documented |
+
+Only the Claude row is implemented and tested. See [PLAN.md](PLAN.md) for the roadmap.
+
 ## What it does
 
 | Usage | Behaviour |
@@ -90,6 +100,10 @@ When several sources are usable, the highest value per window wins. Results are 
 ## Claude skill
 
 Installed to `~/.claude/skills/usage-guard/`. It tells Claude to check usage before big or multi-agent work and explains the levels.
+
+## Contributing and issues
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute and how to raise an issue (forms for bugs, features and new providers).
 
 ## For contributors and their agents
 
