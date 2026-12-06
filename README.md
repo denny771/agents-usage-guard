@@ -15,6 +15,16 @@ This is **not a professional developer kit.** It is for ordinary subscribers who
 
 Python 3.9+, standard library only. No dependencies.
 
+## Supported providers and how each is stopped
+
+| Agent | Status | How it is stopped | Where usage comes from |
+|---|---|---|---|
+| Claude Code (CLI and desktop app) | **Working (v0.1.0)** | Official hooks: prompts are blocked and every tool call is denied | Local files only (see below); on some setups none is live, then nothing is stopped |
+| OpenAI Codex | Planned (v0.2) | Its hooks, once verified | Its own local interface, to be verified |
+| Google Gemini / Antigravity | Blocked | Hooks exist, but no usable usage source yet | None documented |
+
+Only the Claude row is implemented and tested. See [PLAN.md](PLAN.md) for the roadmap.
+
 ## What it does
 
 | Usage | Behaviour |
@@ -25,6 +35,18 @@ Python 3.9+, standard library only. No dependencies.
 | usage unknown | everything is allowed. A broken or unreachable data source never locks you out |
 
 Blocked messages show the current %, the reset time, and that the agent is paused to save quota for chats.
+
+## Your data never leaves your computer
+
+This tool works with your own provider accounts, so privacy is a hard rule, not a feature:
+
+- **No network calls.** The guard, the installer and the commands never connect to the internet. Nothing is sent to the author, to a server of ours, or to any third party. There is no telemetry, analytics, crash reporting or update check. (The only thing the installer runs is our own hook command, locally, as a self-test.)
+- **Your provider tokens stay yours.** We do not read, copy, store or send your access tokens, API keys, login files or keychain entries. The guard never asks for them.
+- **Your personal information is not touched.** We do not read your prompts, conversations, code or account details. The only numbers we read are your usage percentages and reset times, from files the agent already keeps on your computer.
+- **What we store**, all in `~/.agents-usage-guard/` on your machine: your settings, a short-lived cache of the usage numbers, and the on/off override. Delete it any time with `aug uninstall --purge`.
+- **Your agent talks to its own provider as it always did.** That traffic belongs to the agent, not to this tool, and we do not intercept or change it.
+
+A test fails the build if network or token code is added to the Claude provider. You can check the code yourself: it is small, standard library only.
 
 ## Install
 
@@ -78,6 +100,10 @@ When several sources are usable, the highest value per window wins. Results are 
 ## Claude skill
 
 Installed to `~/.claude/skills/usage-guard/`. It tells Claude to check usage before big or multi-agent work and explains the levels.
+
+## Contributing and issues
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute and how to raise an issue (forms for bugs, features and new providers).
 
 ## For contributors and their agents
 

@@ -1,6 +1,14 @@
 # Contributing
 
-Thanks for helping. Short version:
+Thanks for helping. This is a small, careful project: it must never collect data, handle your provider tokens, or break an agent, so changes are reviewed with that in mind.
+
+## How to raise an issue
+
+Use the [issue forms](https://github.com/denny771/agents-usage-guard/issues/new/choose): bug report, feature request, or "support another coding agent". For a bug, run `aug doctor` and include its output (check it first). **Never paste tokens, keys, prompts or personal data into an issue.** Security problems go through [SECURITY.md](SECURITY.md), privately.
+
+## How to contribute
+
+Short version:
 
 1. Open an issue first for anything larger than a small fix.
 2. Fork the repo, make a focused change, add or update tests, and run `python -I -m unittest discover -s tests` and `python .agents/scripts/check_secrets.py`.
