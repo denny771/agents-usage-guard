@@ -8,6 +8,8 @@ Use the [issue forms](https://github.com/denny771/agents-usage-guard/issues/new/
 
 ## How to contribute
 
+Looking for something to do? See [TASKS.md](TASKS.md) and claim a task by commenting on its issue.
+
 Short version:
 
 1. Open an issue first for anything larger than a small fix.

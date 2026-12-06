@@ -105,6 +105,10 @@ Installed to `~/.claude/skills/usage-guard/`. It tells Claude to check usage bef
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute and how to raise an issue (forms for bugs, features and new providers).
 
+## Open tasks
+
+Want to help? [TASKS.md](TASKS.md) lists what is open, split into now, next and later, with an easy starting point for newcomers. Tasks live as [issues labelled `task`](https://github.com/denny771/agents-usage-guard/issues?q=is%3Aissue+is%3Aopen+label%3Atask): comment "I'll take this" to claim one.
+
 ## For contributors and their agents
 
 See [`.agents/`](.agents/README.md): shared project context, conventions, and one folder per provider. Local secrets go in `.agents/.secrets/` (git-ignored).
