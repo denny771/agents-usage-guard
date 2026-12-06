@@ -10,7 +10,7 @@ A local tool that reads usage numbers for the user's own account and stops the u
 
 1. **No bypassing.** Never add account rotation, limit evasion, quota sharing, usage hiding, CAPTCHA/bot-check handling, or anything that defeats a provider's or an organization's controls.
 2. **No scraping.** Never read the claude.ai/ChatGPT web UI, browser cookies, session keys or saved logins. (One similar tool asks users for a claude.ai session key; we never do.)
-3. **No credential handling by default.** Token-based sources are opt-in, off by default, read per call, never printed, logged, stored or sent anywhere except the provider endpoint the user chose. Never ask a user to paste a secret into chat.
+3. **No credential handling.** Do not read tokens or login files. No network calls to provider servers. (Any future exception needs the owner's written approval.) Never ask a user to paste a secret into chat.
 4. **No traffic interception.** No proxying, MITM or rewriting of requests to a provider.
 5. **No reverse engineering of protocols or binaries.** Reading the user's own local files (caches, session logs) and calling an agent's own supported CLI/RPC is acceptable; decompiling or extracting hidden endpoints is not. If a source is undocumented, say so in code, docs and README.
 6. **No telemetry.** No data leaves the machine. Never read prompts or code.
@@ -31,7 +31,7 @@ A local tool that reads usage numbers for the user's own account and stops the u
 
 | Area | Risk | Mitigation / status |
 |---|---|---|
-| **OAuth usage endpoint with the user's subscription token** | **Highest.** Reporting (secondary sources, Feb 2026) says Anthropic's terms do not allow subscription OAuth tokens in anything but Anthropic's own products, and that this was enforced against third-party tools. Calling the usage endpoint from our tool could count as such use. The endpoint is also undocumented. | Opt-in, off by default, never run by tests or `install`. **Open decision for the owner:** before any public release, remove this source or ship it only behind an explicit "I understand this may breach the provider's terms" flag. The default install must never depend on it. Verify the official wording first. |
+| OAuth usage endpoint with the user's subscription token | Was the highest risk: undocumented, and reporting (secondary sources, Feb 2026) says Anthropic's terms do not allow subscription tokens outside its own products. | **Removed 2026-12-06 (owner decision).** No token handling or network code exists; a test checks this. Re-adding needs the owner's written approval and a terms check. |
 | Reading Claude's local caches (`~/.claude.json`, desktop `plan-usage-history.json`) | Low: the user's own files on their own machine; formats are unstable. | Read-only, never copied or sent. Verify no terms clause restricts it. |
 | Codex `account/rateLimits/read` via the user's own `codex app-server` | Low to medium: official CLI feature on the user's own login; no official statement found about third-party callers. | Spawn only the user's installed `codex`; never read its auth files. Verify against OpenAI terms before v0.2 ships. |
 | Status line `rate_limits` | Low: documented, official data passed to the user's own status line command. | Preferred source. |
@@ -44,7 +44,7 @@ A local tool that reads usage numbers for the user's own account and stops the u
 
 ## Before any public release (checklist)
 
-- [ ] Resolve the OAuth decision above and update README and code accordingly.
+- [x] OAuth decision: source removed (2026-12-06).
 - [ ] Read the current provider terms for each shipped provider and record the date and result here.
 - [ ] README has the "unofficial" disclaimer, the honest limits, and the "who this is for" section.
 - [ ] No vendor logos or names in package, CLI or repo name.

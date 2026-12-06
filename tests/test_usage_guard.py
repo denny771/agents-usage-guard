@@ -48,8 +48,7 @@ class Base(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         for k in ("AGENTS_USAGE_GUARD_HOME", "AGENTS_USAGE_GUARD_OFF", "AGENTS_USAGE_GUARD_FAKE",
-                  "CLAUDE_GUARD_OFF", "USAGE_GUARD_FAKE", "CLAUDE_CODE_ORGANIZATION_UUID",
-                  "CLAUDE_CODE_OAUTH_TOKEN"):
+                  "CLAUDE_GUARD_OFF", "USAGE_GUARD_FAKE", "CLAUDE_CODE_ORGANIZATION_UUID"):
             os.environ.pop(k, None)
         self.addCleanup(self._tmp.cleanup)
 
@@ -237,21 +236,17 @@ class ProviderTests(Base):
             "seven_day_pct": None, "seven_day_resets_at": None, "source": "x", "observed_at": time.time()}}})
         self.assertIsNone(provider.get_usage())
 
-    def test_oauth_is_opt_in(self):
-        os.environ["CLAUDE_CODE_OAUTH_TOKEN"] = "not-a-real-token"
-        with mock.patch.object(provider, "from_oauth", side_effect=AssertionError("oauth must not run")):
-            self.assertIsNone(provider.get_usage())  # default config: oauth off
-        self.write(os.path.join(self.state, "config.json"), {"agents": {"claude": {"oauth": True}}})
-        os.remove(os.path.join(self.state, "cache.json"))
-        with mock.patch.object(provider, "from_oauth", return_value=None) as m:
-            provider.get_usage()
-            m.assert_called_once()
+    def test_no_network_or_credential_code(self):
+        self.assertFalse(hasattr(provider, "from_oauth"))
+        src = open(provider.__file__, encoding="utf-8").read()
+        for word in ("urllib", ".credentials.json", "accessToken", "api.anthropic.com"):
+            self.assertNotIn(word, src)
 
     def test_config_validation_falls_back_to_defaults(self):
         self.write(os.path.join(self.state, "config.json"),
-                   {"agents": {"claude": {"stop_5h": 500, "stop_7d": "abc", "warn": True, "oauth": "yes"}}})
+                   {"agents": {"claude": {"stop_5h": 500, "stop_7d": "abc", "warn": True}}})
         a = core.load_config()["agents"]["claude"]
-        self.assertEqual((a["stop_5h"], a["stop_7d"], a["warn"], a["oauth"]), (80, 85, 60, False))
+        self.assertEqual((a["stop_5h"], a["stop_7d"], a["warn"]), (80, 85, 60))
         self.assertEqual(len(core.config_warnings()), 3)
         with open(os.path.join(self.state, "config.json"), "w") as f:
             f.write("{ not json")
@@ -278,10 +273,9 @@ class CliTests(Base):
     def test_set_validates_and_persists(self):
         self.assertEqual(self.run_aug("set", "claude", "5h", "70").returncode, 0)
         self.assertEqual(self.read(os.path.join(self.state, "config.json"))["agents"]["claude"]["stop_5h"], 70)
-        for bad in (("5h", "0"), ("5h", "101"), ("5h", "abc"), ("oauth", "maybe")):
+        for bad in (("5h", "0"), ("5h", "101"), ("5h", "abc")):
             self.assertEqual(self.run_aug("set", "claude", *bad).returncode, 2, bad)
-        self.assertEqual(self.run_aug("set", "claude", "oauth", "on").returncode, 0)
-        self.assertTrue(self.read(os.path.join(self.state, "config.json"))["agents"]["claude"]["oauth"])
+        self.assertEqual(self.run_aug("set", "claude", "oauth", "on").returncode, 2)  # source removed
 
     def test_status_and_doctor_run_clean_with_no_data(self):
         s = self.run_aug("status")

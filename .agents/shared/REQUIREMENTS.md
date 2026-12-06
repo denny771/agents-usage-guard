@@ -4,7 +4,7 @@ These come directly from the project owner. Status is as of 2026-12-06. "Done" m
 
 | # | Requirement | Status |
 |---|---|---|
-| R1 | Stay legal: do nothing that breaches provider terms or invites legal action. See `LEGAL.md`. | Ongoing; one open decision (OAuth source) |
+| R1 | Stay legal: do nothing that breaches provider terms or invites legal action. See `LEGAL.md`. | Ongoing; OAuth source removed 2026-12-06, no open decision |
 | R2 | `.agents/.secrets` must never be pushed to a repository. | Done: git-ignore rule, `check_secrets.py`, git hooks, CI step, tests |
 | R3 | Limits are set separately for the 5-hour and weekly windows. | Stop limits: done (`stop_5h`, `stop_7d`). Warn level is still one shared value: planned (`warn_5h`, `warn_7d`, v0.2) |
 | R4 | Set up with one command; friendly for ordinary users. | Planned (v0.2 `aug setup`); today `python install.py` |

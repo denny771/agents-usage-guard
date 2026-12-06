@@ -2,14 +2,13 @@
 
 Candidate sources (all optional, every failure just means "no candidate"):
   statusline  official `rate_limits` saved by the status line command (CLI; not seen on the desktop app)
-  oauth       undocumented GET /api/oauth/usage with the local OAuth token. OPT-IN, never run by default.
   claude_json copy of the last usage response in ~/.claude.json (cachedUsageUtilization)
   desktop     plan-usage-history.json written by the Claude desktop app (has no reset times)
 
 Every reading is a lower bound on current usage while its window is open (usage only rises inside a
 window), so the candidates are merged by taking the highest value per window. A reading whose window
 already reset is dropped; a reading with no reset time is kept only while fresh.
-Tokens are read per call, never printed, logged or stored.
+No network calls and no credentials are used: only local files the agent itself writes.
 """
 import glob
 import os
@@ -17,7 +16,6 @@ import time
 
 from .. import core
 
-OAUTH_URL = "https://api.anthropic.com/api/oauth/usage"
 HISTORY_NAME = "plan-usage-history.json"
 
 
@@ -179,61 +177,12 @@ def from_desktop(now):
     return reading(best[1].get("fh"), None, best[1].get("sd"), None, "desktop", best[0])
 
 
-def get_token():
-    tok = os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
-    if tok:
-        return tok
-    creds = core.read_json(os.path.join(core.home(), ".claude", ".credentials.json"))
-    if isinstance(creds, dict):
-        oauth = creds.get("claudeAiOauth")
-        if isinstance(oauth, dict) and oauth.get("accessToken"):
-            return oauth["accessToken"]
-    import sys
-    if sys.platform == "darwin":
-        try:
-            import json
-            import subprocess
-            out = subprocess.run(["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"],
-                                 capture_output=True, text=True, timeout=3)
-            if out.returncode == 0:
-                return (json.loads(out.stdout).get("claudeAiOauth") or {}).get("accessToken")
-        except Exception:
-            pass
-    return None
-
-
-def from_oauth(now):
-    """Opt-in. Endpoint is undocumented; this path has not been verified against a live account."""
-    tok = get_token()
-    if not tok:
-        return None
-    try:
-        import json
-        import urllib.request
-        req = urllib.request.Request(OAUTH_URL, headers={
-            "Authorization": "Bearer " + tok, "anthropic-beta": "oauth-2025-04-20",
-            "Accept": "application/json", "User-Agent": "agents-usage-guard"})
-        with urllib.request.urlopen(req, timeout=3) as r:
-            u = json.loads(r.read().decode("utf-8"))
-        fh, sd = u.get("five_hour") or {}, u.get("seven_day") or {}
-
-        def pct(w):
-            v = w.get("utilization_precise")
-            return v if v is not None else w.get("utilization")
-
-        return reading(pct(fh), fh.get("resets_at"), pct(sd), sd.get("resets_at"), "oauth", now)
-    except Exception:  # never include the error text: it could echo request details
-        return None
-
-
 # ---------- public entry ----------
 
 def candidates(cfg, now):
     """(name, reading-or-None) for every source, for `doctor` and `status`."""
     out = [("statusline", from_statusline(now)), ("claude_json", from_claude_json(now)),
            ("desktop", from_desktop(now))]
-    if cfg["agents"]["claude"]["oauth"]:
-        out.insert(1, ("oauth", from_oauth(now)))
     return out
 
 
