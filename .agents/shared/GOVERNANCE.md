@@ -28,12 +28,14 @@
 
 Agents never use the owner's bypass to push to `main`; they push to branches and open pull requests, unless the owner says otherwise in the current conversation.
 
+## Checked and set on 2026-12-06
+
+- Collaborators: only the owner (checked through the API).
+- Auto-merge: off.
+- Actions: default workflow token read-only; Actions cannot create or approve pull requests; workflows from every outside contributor need owner approval.
+
 ## Still to do (owner)
 
-1. **Collaborators:** give nobody write access. Contributors use forks. Triage or read access at most.
-2. **Auto-merge:** leave "Allow auto-merge" off.
-3. **Actions:** set the default workflow token to read-only; do not let Actions create or approve pull requests.
-4. **Two-factor authentication** on the owner account.
-5. **Tokens:** revoke personal access tokens given to an agent once the task is done.
-
-Verify the settings from time to time; the repo files alone do not enforce anything.
+1. **Two-factor authentication** on the owner account (cannot be checked or set by an agent).
+2. **Tokens:** revoke personal access tokens given to an agent once the task is done.
+3. Re-check the settings above from time to time; the repo files alone do not enforce anything.
