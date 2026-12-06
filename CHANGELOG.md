@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1 (documentation, governance and CI; no change to how the guard works)
+
+- README: "Your data never leaves your computer" statement, supported-providers table, open tasks, contributing and issue links.
+- New: `TASKS.md` and a public [task board](https://github.com/users/denny771/projects/1); task issue form; bug, feature and provider issue forms; pull request template.
+- New: `SECURITY.md` credential rules for agents and contributors (`.agents/shared/SECURITY.md`, `CREDENTIALS.md`), release history (`RELEASES.md`), governance (`GOVERNANCE.md`).
+- `main` is protected: pull request required, no force pushes or deletion, six CI jobs required; only the owner can bypass.
+- CI fix: Ubuntu runs on 22.04 so the Python 3.9 job starts. CI now passes on Windows, macOS and Linux.
+- Version string is now 0.1.1; nothing else in the code changed.
+
 ## 0.1.0 (first working cut, Claude Code only)
 
 - Hooks for Claude Code (`UserPromptSubmit`, `PreToolUse`): warn at 60%, stop at 80% of the 5-hour limit or 85% of the weekly limit (set separately), live stop verified on Windows.

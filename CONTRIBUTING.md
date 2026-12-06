@@ -8,7 +8,7 @@ Use the [issue forms](https://github.com/denny771/agents-usage-guard/issues/new/
 
 ## How to contribute
 
-Looking for something to do? See [TASKS.md](TASKS.md) and claim a task by commenting on its issue.
+Looking for something to do? See [TASKS.md](TASKS.md) or the public [task board](https://github.com/users/denny771/projects/1), and claim a task by commenting on its issue.
 
 Short version:
 

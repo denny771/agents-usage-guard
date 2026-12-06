@@ -2,7 +2,7 @@
 
 A hard stop for coding agents (Claude Code now; Codex and others planned) when your subscription usage crosses a percentage you choose, so some quota is kept for your chats.
 
-> **Status: v0.1.0, first working cut (Claude Code only).** Tested on Windows, including a live stop in a real Claude Code session. macOS and Linux are covered by a CI workflow but have not been tried on real machines. Codex, a control dashboard and more are planned: see [PLAN.md](PLAN.md). Early software: check `aug doctor` to see whether your setup gives the guard any usage data.
+> **Status: v0.1.1, first working cut (Claude Code only).** Tested on Windows, including a live stop in a real Claude Code session. macOS and Linux are covered by a CI workflow but have not been tried on real machines. Codex, a control dashboard and more are planned: see [PLAN.md](PLAN.md). Early software: check `aug doctor` to see whether your setup gives the guard any usage data.
 
 ## Who this is for
 
@@ -19,7 +19,7 @@ Python 3.9+, standard library only. No dependencies.
 
 | Agent | Status | How it is stopped | Where usage comes from |
 |---|---|---|---|
-| Claude Code (CLI and desktop app) | **Working (v0.1.0)** | Official hooks: prompts are blocked and every tool call is denied | Local files only (see below); on some setups none is live, then nothing is stopped |
+| Claude Code (CLI and desktop app) | **Working (v0.1.1)** | Official hooks: prompts are blocked and every tool call is denied | Local files only (see below); on some setups none is live, then nothing is stopped |
 | OpenAI Codex | Planned (v0.2) | Its hooks, once verified | Its own local interface, to be verified |
 | Google Gemini / Antigravity | Blocked | Hooks exist, but no usable usage source yet | None documented |
 
