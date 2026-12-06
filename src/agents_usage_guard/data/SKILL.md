@@ -12,10 +12,10 @@ The user wants to save part of their subscription quota for claude.ai chats. Hoo
 Run:
 
 ```bash
-python ~/.claude/usage-guard/get_usage.py
+python ~/.agents-usage-guard/app/aug.py usage
 ```
 
-It prints JSON like `{"five_hour_pct": 42.0, "seven_day_pct": 30.5, "five_hour_resets_at": "...", "seven_day_resets_at": "..."}`, or `unknown`. It caches for 60 s, so checking is cheap. Use the higher of the two percentages to pick a level. Thresholds live in `~/.claude/usage-guard/config.json` (defaults below).
+It prints JSON like `{"five_hour_pct": 42.0, "seven_day_pct": 30.5, "five_hour_resets_at": "...", "seven_day_resets_at": "..."}`, or `unknown`. It caches for 60 s, so checking is cheap. Use the higher of the two percentages to pick a level. Thresholds live in `~/.agents-usage-guard/config.json` (or run `aug set claude 5h 70`) (defaults below).
 
 ## Levels
 
@@ -28,4 +28,4 @@ It prints JSON like `{"five_hour_pct": 42.0, "seven_day_pct": 30.5, "five_hour_r
 
 If a tool call is denied with a "Usage guard" message, stop at once and report it to the user. Don't retry.
 
-The user can override the guard for urgent work by creating `~/.claude/usage-guard/override` or setting `CLAUDE_GUARD_OFF=1`. Never create the override yourself unless the user asks you to.
+The user can override the guard for urgent work by creating `~/.agents-usage-guard/override` or setting `AGENTS_USAGE_GUARD_OFF=1`. Never create the override yourself unless the user asks you to.

@@ -1,9 +1,0 @@
-{
-  "stop_five_hour_pct": 80,
-  "stop_seven_day_pct": 85,
-  "warn_pct": 60,
-  "cache_seconds": 60,
-  "statusline_snapshot_max_age_seconds": 300,
-  "claude_json_cache_max_age_seconds": 600,
-  "http_timeout_seconds": 3
-}
