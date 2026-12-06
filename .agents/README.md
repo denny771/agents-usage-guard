@@ -6,7 +6,7 @@ If you are a coding agent (Claude Code, Codex, Gemini, anything else) helping a 
 
 1. `shared/PROJECT.md`: what this project is, who it is for, decisions already made.
 2. `shared/CONVENTIONS.md`: rules every change must follow (fail-open, exit codes, tests, env isolation).
-   Then, as relevant: `shared/REQUIREMENTS.md` (owner requirements R1-R11), `shared/LEGAL.md` (what we must never do), `shared/SCOPES.md` (local/user/global and admin rules), `shared/DASHBOARD.md` (dashboard spec).
+   Then, as relevant: `shared/REQUIREMENTS.md` (owner requirements R1-R11), `shared/LEGAL.md` (what we must never do), `shared/SECURITY.md` (tokens and data rules), `shared/CREDENTIALS.md` (how to ask a human for a credential), `shared/RELEASES.md` (what each tag delivered; update it with every release), `shared/SCOPES.md` (local/user/global and admin rules), `shared/DASHBOARD.md` (dashboard spec).
 3. The folder for the provider you are touching:
    - `claude/CONTEXT.md`
    - `codex/CONTEXT.md`
