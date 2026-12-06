@@ -49,7 +49,7 @@ A local tool that reads usage numbers for the user's own account and stops the u
 - [ ] README has the "unofficial" disclaimer, the honest limits, and the "who this is for" section.
 - [ ] No vendor logos or names in package, CLI or repo name.
 - [ ] `python .agents/scripts/check_secrets.py` passes; no secrets or personal data in history.
-- [ ] LICENSE present; CONTRIBUTING and SECURITY.md added.
+- [x] LICENSE present; CONTRIBUTING and SECURITY.md added.
 - [ ] Lawyer review if the owner wants real assurance.
 
 ## Sources (verify yourself; several are secondary reporting)
