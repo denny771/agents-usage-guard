@@ -16,12 +16,24 @@
 - `.github/workflows/test.yml` has `permissions: contents: read`, so CI can never push, approve or merge.
 - `CONTRIBUTING.md` tells contributors the rule.
 
-## What only the owner can switch on in GitHub (once the repo is created)
+## What is switched on in GitHub (2026-12-06)
 
-1. **Branch ruleset on `main`:** require a pull request; require 1 approving review; **require review from Code Owners**; dismiss stale approvals on new commits; require the `tests` checks and the secrets check to pass; block force pushes and branch deletion; do not allow bypassing (including admins) if you want the rules to bind you too.
-2. **Collaborators:** give nobody write access. Contributors use forks. Triage or read access at most. Anyone with write access can push branches, so keep that list empty.
+**Ruleset "Protect main" is active** on the default branch (repo Settings > Rules > Rulesets):
+
+- Pull request required before merging; stale approvals dismissed on new commits; conversations must be resolved.
+- Required approving reviews: 0 (the owner is the only maintainer). Required status checks: not set yet.
+- Restrict deletions and block force pushes.
+- **Bypass list: Repository admin only (the owner).** Nobody else can push to `main`, including contributors with write access. They propose changes by pull request, and only the owner merges.
+
+Agents never use the owner's bypass to push to `main`; they push to branches and open pull requests, unless the owner says otherwise in the current conversation.
+
+## Still to do (owner)
+
+1. **Status checks:** add the `tests` and secrets checks to the ruleset once CI is confirmed green on macOS and Linux.
+2. **Collaborators:** give nobody write access. Contributors use forks. Triage or read access at most.
 3. **Auto-merge:** leave "Allow auto-merge" off.
 4. **Actions:** set the default workflow token to read-only; do not let Actions create or approve pull requests.
 5. **Two-factor authentication** on the owner account.
+6. **Tokens:** revoke personal access tokens given to an agent once the task is done.
 
-With code-owner review required and only the owner owning every path, no one else can obtain the approval a merge needs. Verify the settings after creating the repo; the repo files alone do not enforce anything.
+Verify the settings from time to time; the repo files alone do not enforce anything.
