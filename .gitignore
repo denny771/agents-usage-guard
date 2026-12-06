@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+cache.json
+statusline_snapshot.json
+override
+*.bak-usage-guard
