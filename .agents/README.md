@@ -21,7 +21,7 @@ One folder per provider. Put provider-specific facts only in that provider's fol
 - **Legal:** read `shared/LEGAL.md` before adding any usage source. Never add scraping, token reuse, bypassing, interception or telemetry.
 - **Admin rules:** never bypass or weaken administrator or organization policy; never require elevated rights. See `shared/SCOPES.md`.
 - Never print, `cat`, log, or paste anything from `.secrets/`. Run commands that need secrets through `python .agents/scripts/with_secrets.py -- <command>` instead. See `.secrets/README.md`.
-- **Only the owner merges pull requests.** Agents and contributors never merge, never enable auto-merge, never approve their own work, and never change branch rules or repository permissions. See `shared/GOVERNANCE.md`.
+- **Only the owner merges pull requests.** Agents and contributors never merge, never enable auto-merge, never approve their own work, and never change branch rules or repository permissions. See `shared/GOVERNANCE.md`. Every PR passes `shared/MERGE_GATE.md` first.
 - Do not push, publish, or open pull requests unless the human asks.
 - Commits and PRs in this repo carry no AI attribution lines (maintainer preference).
 

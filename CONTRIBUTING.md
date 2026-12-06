@@ -19,3 +19,5 @@ Short version:
 5. Read `.agents/README.md` (and `.agents/shared/LEGAL.md`): it lists what this project must never do, such as scraping, token reuse, bypassing limits or admin rules, and telemetry.
 
 By contributing you confirm you wrote your work or have the right to submit it under the MIT license. The project name is covered by `TRADEMARKS.md`. Add yourself to `CONTRIBUTORS.md` in your pull request if you like.
+
+Before a pull request is merged it goes through the merge gate in [.agents/shared/MERGE_GATE.md](.agents/shared/MERGE_GATE.md): legal alignment with the providers, security, business logic, efficiency, tests and coverage, an independent review, then the owner's go-ahead.
