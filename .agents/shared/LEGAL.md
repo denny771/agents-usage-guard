@@ -1,0 +1,60 @@
+# Legal and compliance guardrails
+
+**Not legal advice.** Nobody can guarantee the owner will never be sued. This file is how we keep the risk low, honest and documented. For real assurance before a public release, have a lawyer review the project against the terms linked below.
+
+## What the project is (keep it this way)
+
+A local tool that reads usage numbers for the user's own account and stops the user's own coding agent through the agent's official hook mechanism, so the user keeps quota for chat. It reduces usage. It does not raise, bypass, share, resell or hide limits, and it sends nothing to anyone.
+
+## Hard rules for every agent and contributor
+
+1. **No bypassing.** Never add account rotation, limit evasion, quota sharing, usage hiding, CAPTCHA/bot-check handling, or anything that defeats a provider's or an organization's controls.
+2. **No scraping.** Never read the claude.ai/ChatGPT web UI, browser cookies, session keys or saved logins. (One similar tool asks users for a claude.ai session key; we never do.)
+3. **No credential handling by default.** Token-based sources are opt-in, off by default, read per call, never printed, logged, stored or sent anywhere except the provider endpoint the user chose. Never ask a user to paste a secret into chat.
+4. **No traffic interception.** No proxying, MITM or rewriting of requests to a provider.
+5. **No reverse engineering of protocols or binaries.** Reading the user's own local files (caches, session logs) and calling an agent's own supported CLI/RPC is acceptable; decompiling or extracting hidden endpoints is not. If a source is undocumented, say so in code, docs and README.
+6. **No telemetry.** No data leaves the machine. Never read prompts or code.
+7. **Respect admin rules.** See `SCOPES.md`.
+8. **Branding.** Use vendor names only to say what we are compatible with, always with the line "unofficial, not affiliated with or endorsed by Anthropic, OpenAI, Google or any provider". No vendor logos, no vendor names in the project, package or CLI name, no wording that implies endorsement.
+9. **Third-party code.** Do not copy code from other projects. If ever done, keep the license and attribution. Existing similar projects are mentioned only neutrally.
+10. **Honest claims.** Hooks are guardrails, not a security boundary; sources can be stale or missing; say so. Never claim "legal", "approved" or "guaranteed".
+
+## License and name
+
+- Code: MIT. Anyone may use, copy, modify, distribute and sell it. MIT says nothing about names, so the name is protected separately by `TRADEMARKS.md`: modified, forked, rebranded or commercial versions must use a different name; unmodified copies may keep it.
+- OSI-style open source allows requiring derivative works to be renamed, so this fits the "open source" definition. A custom license with a name clause would be non-standard and tools would not recognize it, so we keep a standard license plus a separate policy.
+- Apache-2.0 is an alternative worth considering: it adds an explicit patent grant and states that no trademark rights are granted. The owner decides; changing is easy while the owner is the only copyright holder, and hard once outside contributions are merged.
+- Name rights are strongest when registered; unregistered rights vary by country. Registering the name is an owner decision and is not legal advice here.
+- LICENSE names "Denny Agussy and agents-usage-guard contributors" as holder (the owner's real name, given by the owner). `CONTRIBUTORS.md` lists people; contributors confirm they have the right to submit their work under MIT.
+
+## Risk register
+
+| Area | Risk | Mitigation / status |
+|---|---|---|
+| **OAuth usage endpoint with the user's subscription token** | **Highest.** Reporting (secondary sources, Feb 2026) says Anthropic's terms do not allow subscription OAuth tokens in anything but Anthropic's own products, and that this was enforced against third-party tools. Calling the usage endpoint from our tool could count as such use. The endpoint is also undocumented. | Opt-in, off by default, never run by tests or `install`. **Open decision for the owner:** before any public release, remove this source or ship it only behind an explicit "I understand this may breach the provider's terms" flag. The default install must never depend on it. Verify the official wording first. |
+| Reading Claude's local caches (`~/.claude.json`, desktop `plan-usage-history.json`) | Low: the user's own files on their own machine; formats are unstable. | Read-only, never copied or sent. Verify no terms clause restricts it. |
+| Codex `account/rateLimits/read` via the user's own `codex app-server` | Low to medium: official CLI feature on the user's own login; no official statement found about third-party callers. | Spawn only the user's installed `codex`; never read its auth files. Verify against OpenAI terms before v0.2 ships. |
+| Status line `rate_limits` | Low: documented, official data passed to the user's own status line command. | Preferred source. |
+| Hooks | Low: documented, official extension mechanism. | Use only documented formats. |
+| Trademarks | Low to medium if branding implies affiliation. | Rule 8. Name has no vendor marks. |
+| Privacy law | Low: no personal data collected or transmitted. | Rule 6; keep it that way. |
+| Warranty / liability | Users blame the tool for missed stops or false stops. | MIT license (no warranty); README states limits; fail-open by design. |
+| Security | Dashboard or installer abused. | `DASHBOARD.md` security rules; merge-only settings edits with backup. |
+| Contributions | Contributors submit code they do not own. | Add CONTRIBUTING with an ownership statement before accepting outside code. |
+
+## Before any public release (checklist)
+
+- [ ] Resolve the OAuth decision above and update README and code accordingly.
+- [ ] Read the current provider terms for each shipped provider and record the date and result here.
+- [ ] README has the "unofficial" disclaimer, the honest limits, and the "who this is for" section.
+- [ ] No vendor logos or names in package, CLI or repo name.
+- [ ] `python .agents/scripts/check_secrets.py` passes; no secrets or personal data in history.
+- [ ] LICENSE present; CONTRIBUTING and SECURITY.md added.
+- [ ] Lawyer review if the owner wants real assurance.
+
+## Sources (verify yourself; several are secondary reporting)
+
+- Anthropic third-party token restriction, reported by [The Register](https://assets.theregister.com/2026/02/20/anthropic_clarifies_ban_third_party_claude_access/) and [GIGAZINE](https://gigazine.net/gsc_news/en/20260220-anthropic-third-party-block/). Read the official Claude Code legal-and-compliance page and Consumer Terms directly.
+- Claude Code managed settings (admin policy): <https://code.claude.com/docs/en/managed-settings>.
+- OpenAI: Codex sign-in is covered by the ChatGPT Terms of Use ([help center](https://help.openai.com/en/articles/11369540-codex-in-chatgpt-faq)); no statement was found about third-party tools reading rate limits.
+- Date checked: 2026-12-06.

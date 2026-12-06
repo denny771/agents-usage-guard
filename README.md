@@ -62,7 +62,7 @@ Anthropic does not document a usage API, and hooks do not receive usage data. Ca
 1. **Status line snapshot.** Claude Code passes official `rate_limits` data to the status line command only; `--statusline` saves it for the hooks. Works in the terminal CLI. **On the desktop app (tested on Windows) the status line did not provide it.**
 2. **Claude desktop cache** (`plan-usage-history.json`). Has 5-hour and weekly percentages but no reset times, so it is used only while fresh (10 minutes). Windows layout verified; the macOS and Linux locations are unverified guesses.
 3. **The last usage response Claude Code keeps in `~/.claude.json`.** Used while its window is still open, because usage only rises inside a window (an old reading can only under-count). A window whose reset time has passed is treated as unknown.
-4. **Usage endpoint with your OAuth token (`aug set claude oauth on`).** **Off by default.** The endpoint is undocumented and may change. This path has not been tested against a live account. The token is read per call and never printed, logged or stored.
+4. **Usage endpoint with your OAuth token (`aug set claude oauth on`).** **Off by default, and risky:** the endpoint is undocumented, and Anthropic's terms are reported to limit subscription tokens to its own products, so using it may breach them. Read `.agents/shared/LEGAL.md` first. This path has not been tested against a live account. The token is read per call and never printed, logged or stored.
 
 When several sources are usable, the highest value per window wins. Results are cached for 60 seconds.
 
@@ -95,6 +95,10 @@ They run in a temporary home folder with the desktop app's cache locations redir
 
 Others solve parts of this differently: [claude-ration](https://github.com/Melonisjy/claude-ration) (Claude, token-based, timed override), [vickingur/usage-guard](https://github.com/vickingur/usage-guard) (Claude and Codex, stalls calls until usage paces down), [agent-layer-mcp/usage-guard](https://github.com/agent-layer-mcp/usage-guard) (Claude and Codex, reserve-based with advice and a dashboard), [codex-usage-guard](https://github.com/Hiosdra/codex-usage-guard) (Codex prompts), and display-only monitors such as caut and clanker-usage. Compare before choosing.
 
-## Not affiliated with Anthropic
+## License, name and contributors
 
-Unofficial community tool, provided as is under the MIT license.
+The code is MIT-licensed: use it, change it, build on it, even sell it. The **name is not licensed**: a modified, forked or commercial version must use a different name. See [TRADEMARKS.md](TRADEMARKS.md). People who helped are listed in [CONTRIBUTORS.md](CONTRIBUTORS.md).
+
+## Not affiliated with any provider
+
+Unofficial community tool. Not affiliated with or endorsed by Anthropic, OpenAI, Google or any other provider; product names are used only to say what it works with. Provided as is, with no warranty. Hooks are guardrails, not a security boundary.

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Last line of defense before anything leaves the machine. Enable: git config core.hooksPath .githooks
+PY=$(command -v python3 || command -v python) || { echo "pre-push: python not found, secret check skipped" >&2; exit 0; }
+exec "$PY" .agents/scripts/check_secrets.py

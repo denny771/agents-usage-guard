@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks commits that include secrets. Enable once per clone: git config core.hooksPath .githooks
+PY=$(command -v python3 || command -v python) || { echo "pre-commit: python not found, secret check skipped" >&2; exit 0; }
+exec "$PY" .agents/scripts/check_secrets.py --staged
