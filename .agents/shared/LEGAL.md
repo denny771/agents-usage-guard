@@ -59,6 +59,11 @@ Our Claude provider reads only local files, uses no OAuth token and makes no net
 - **Claude Code legal and compliance page** (no date shown): OAuth is for the subscriber's own use; products must not route requests through subscription credentials or collect or intermediate session tokens. Not applicable, we do neither. Hooks and usage info are not mentioned.
 - **Anthropic Consumer Terms** (effective 2025-10-08): section 3 bars accessing the Services by bots or scripts except with an API key. We do not access the Services. Credential sharing is barred; we never see credentials.
 - **OpenAI Terms of Use** (effective 2026-01-01): bars programmatically extracting data or Output and circumventing rate limits. Reading local session files is not addressed. Our rule is to read only rate-limit fields, never prompts or output, and never circumvent a limit (we only stop earlier). Codex FAQ has no date. The row-terms page and Codex developer docs were not read.
+- **Anthropic Usage Policy** (effective 2026-11-12): bans reselling or proxying Claude through consumer subscriptions, model scraping and bypassing guardrails. None fits a local read-only tool. Users remain responsible for the agents they run.
+- **OpenAI regional terms** (row-terms-of-use): same clauses as the Terms of Use above; nothing about local usage data.
+- **Claude Code hooks reference** (no date): blocking a tool call with a PreToolUse hook is a documented, supported feature.
+- **Codex docs** (moved to learn.chatgpt.com; Authentication page mostly secondhand, Pricing and CLI pages read; no dates shown): no restriction on third-party tools reading local session or rate-limit data, and none on automation (API keys are recommended for it). Silence is not permission. They say `~/.codex/auth.json` holds access tokens and must be treated like a password. Rule for us: the Codex provider never reads `auth.json` and never uses or copies a token.
+- **Not yet read:** Codex sign-in-with-ChatGPT page, config reference, `openai.com/policies`, and the version history of the policies above.
 - **Gemini:** not read (blocked, not shipped).
 
 ## Sources (verify yourself; several are secondary reporting)
