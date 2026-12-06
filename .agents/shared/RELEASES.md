@@ -4,6 +4,18 @@
 
 Only the owner merges pull requests and approves releases (`GOVERNANCE.md`). Releases are created with a token the owner places in `.agents/.secrets/.env` (`SECURITY.md`).
 
+## v0.1.1: documentation, governance and CI (2026-12-06)
+
+- **Tag / commit:** `v0.1.1` on `main` at the merge of the release pull request (see the GitHub Release for the exact commit). Pre-release, like v0.1.0.
+- **Delivered:**
+  - Privacy statement and supported-providers table in the README; security, credential and release rules for agents under `.agents/shared/`.
+  - Issue forms (bug, feature, provider, task), pull request template, `TASKS.md`, the public task board https://github.com/users/denny771/projects/1 (auto-adds open issues labelled `task`), and 13 task issues.
+  - Branch ruleset "Protect main": pull request required, no force push or deletion, six `test` jobs required, bypass for the repository admin only.
+  - CI fixed (Ubuntu 22.04): green on Windows, macOS and Linux.
+- **Code changes:** none except `__version__`. The guard behaves as in v0.1.0.
+- **Published by:** the owner's GitHub token via the release script; merged by the owner's explicit say-so.
+- **Known limits (still):** desktop-app coverage is thin (often unknown, so allow-all); hook about 190 ms against a 150 ms target; provider terms not yet re-read (`LEGAL.md` checklist). macOS and Linux are now covered by green CI but not tried by a person.
+
 ## v0.1.0: first working cut, Claude Code only (2026-12-06)
 
 - **Tag / commit:** `v0.1.0` at `503da20` on `main`. GitHub Release published as a pre-release. https://github.com/denny771/agents-usage-guard/releases/tag/v0.1.0
@@ -20,9 +32,9 @@ Only the owner merges pull requests and approves releases (`GOVERNANCE.md`). Rel
 - **Not in this release:** Codex, Gemini, dashboard, `aug setup` one-command setup, separate warn levels per window, scopes beyond user.
 - **Known limits:**
   - On the desktop app the status line gives nothing and caches can be hours old, so the guard often sees nothing and allows everything. `aug doctor` shows what is live.
-  - macOS and Linux untested on real machines; CI has not been checked.
+  - macOS and Linux untested on real machines; CI had not been checked at the time (it is green as of v0.1.1).
   - Hook takes about 190 ms (target 150 ms).
-  - GitHub branch rules are not yet switched on; provider terms not yet re-read (`LEGAL.md` checklist).
+  - GitHub branch rules were not yet switched on (done before v0.1.1); provider terms not yet re-read (`LEGAL.md` checklist).
 
 ## Next (see PLAN.md)
 
