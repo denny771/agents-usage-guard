@@ -21,7 +21,8 @@
 **Ruleset "Protect main" is active** on the default branch (repo Settings > Rules > Rulesets):
 
 - Pull request required before merging; stale approvals dismissed on new commits; conversations must be resolved.
-- Required approving reviews: 0 (the owner is the only maintainer). Required status checks: not set yet.
+- Required approving reviews: 0 (the owner is the only maintainer).
+- **Required status checks:** the six `test` jobs (macOS, `ubuntu-22.04`, Windows, each on Python 3.9 and 3.13). The secrets check runs inside each job. If the matrix in `.github/workflows/test.yml` changes, update the required checks in the ruleset to match, or merges will wait for a job that no longer exists.
 - Restrict deletions and block force pushes.
 - **Bypass list: Repository admin only (the owner).** Nobody else can push to `main`, including contributors with write access. They propose changes by pull request, and only the owner merges.
 
@@ -29,11 +30,10 @@ Agents never use the owner's bypass to push to `main`; they push to branches and
 
 ## Still to do (owner)
 
-1. **Status checks:** add the `tests` and secrets checks to the ruleset once CI is confirmed green on macOS and Linux.
-2. **Collaborators:** give nobody write access. Contributors use forks. Triage or read access at most.
-3. **Auto-merge:** leave "Allow auto-merge" off.
-4. **Actions:** set the default workflow token to read-only; do not let Actions create or approve pull requests.
-5. **Two-factor authentication** on the owner account.
-6. **Tokens:** revoke personal access tokens given to an agent once the task is done.
+1. **Collaborators:** give nobody write access. Contributors use forks. Triage or read access at most.
+2. **Auto-merge:** leave "Allow auto-merge" off.
+3. **Actions:** set the default workflow token to read-only; do not let Actions create or approve pull requests.
+4. **Two-factor authentication** on the owner account.
+5. **Tokens:** revoke personal access tokens given to an agent once the task is done.
 
 Verify the settings from time to time; the repo files alone do not enforce anything.
