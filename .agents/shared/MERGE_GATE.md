@@ -34,7 +34,7 @@ Every pull request, from the owner, a contributor or an agent, passes these chec
 
 - All six CI test jobs pass (macOS, Ubuntu 22.04, Windows; Python 3.9 and 3.13). They are required checks.
 - New or changed logic has tests in the same PR. Bug fixes add a test that reproduced the bug.
-- The CI `coverage` job reports line coverage. Do not lower it. Baseline on 2026-12-06 is 31%: the hook is tested through a subprocess, which this measurement does not follow, so `hooks.py`, `cli.py` and `installer.py` show 0%. Raising the real figure is task work for v0.4; then a floor becomes a required check.
+- The CI `coverage` job fails under 90% line coverage (`src/agents_usage_guard`); do not lower the floor. Measured 2026-12-12: about 99%. It was 31% before `tests/test_inprocess.py`, because tests that run the program as a subprocess are not measured: keep an in-process test for new logic. The job is not yet a required check in the ruleset.
 
 ## 6. Compatibility, docs and release hygiene
 
