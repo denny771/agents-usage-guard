@@ -28,7 +28,7 @@ Rules that apply to every task: [CONTRIBUTING.md](CONTRIBUTING.md), [`.agents/sh
 
 | Task | Size | Needs |
 |---|---|---|
-| **Urgent:** find out what can stop a Claude Code cloud session, then build it ([#27](https://github.com/denny771/agents-usage-guard/issues/27)) | Large | A plan with cloud sessions |
+| **Urgent:** try the cloud session budget on a real session and report what it does ([#27](https://github.com/denny771/agents-usage-guard/issues/27)) | Large | A plan with cloud sessions |
 | Codex provider: read rate limits from local Codex files | Large | A Codex subscription |
 | Codex adapter: write `~/.codex/hooks.json` (hook trust prompt, Windows command) | Large | A Codex subscription |
 | `aug setup`: one command, plain questions, `--yes`, self-test | Medium | Python |

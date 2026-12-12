@@ -142,7 +142,7 @@ def cmd_cloud(args):
         else:
             lines = cloud.uninstall(args.project)
     except Exception as e:
-        print(f"Error: {type(e).__name__}: {e}. Nothing was changed in settings.json.", file=sys.stderr)
+        print(f"Error: {type(e).__name__}: {e}. Check the project's .claude folder.", file=sys.stderr)
         return 1
     print("\n".join(lines))
     return 0

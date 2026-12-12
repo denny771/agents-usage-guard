@@ -7,15 +7,48 @@ It does nothing outside cloud sessions, and always exits 0 so a mistake here nev
 import json
 import os
 import re
+import shlex
 import sys
 import tempfile
 import time
 
 DEFAULTS = {"max_tool_calls": 100, "max_minutes": 60, "warn_percent": 80}
-IDLE_CAP = 300          # a gap longer than this counts as this much (waiting for you is not work)
+IDLE_CAP = 300          # "active minutes": the time between hook calls, but a longer gap counts as this much
 HERE = os.path.dirname(os.path.abspath(__file__))
-# After the limit these still run, so finished work can be saved. No chaining or redirection.
-SAVE_COMMAND = re.compile(r"^\s*git (add|commit|push|status|diff|log)\b[^;&|<>`$\n\r]*$")
+# After the limit a few plain git commands still run, so finished work can be saved. This is an allow list:
+# anything with shell characters, or a flag that is not named here, is refused.
+SHELL_CHARS = re.compile(r"[;&|<>`$()\\\n\r]")
+NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]*$")
+
+
+def saves_work(command):
+    if SHELL_CHARS.search(command):
+        return False
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return False
+    if len(words) < 2 or words[0] != "git":
+        return False
+    verb, args = words[1], words[2:]
+    if verb == "status":
+        return all(a in ("-s", "--short", "-b", "--branch") for a in args)
+    if verb == "diff":
+        return all(a in ("--stat", "--staged", "--cached", "--name-only") for a in args)
+    if verb == "log":
+        return all(a == "--oneline" or re.match(r"^-\d+$", a) for a in args)
+    if verb == "add":
+        return bool(args) and all(a in ("-A", "--all", "-u", "--") or not a.startswith("-") for a in args)
+    if verb == "commit":
+        if args[:1] == ["-a"]:
+            args = args[1:]
+        return len(args) == 2 and args[0] in ("-m", "-am")
+    if verb == "push":      # only to origin: another "remote" can be a path or a helper that runs programs
+        if args[:1] in (["-u"], ["--set-upstream"]):
+            args = args[1:]
+        return not args or (args[0] == "origin" and len(args) <= 2 and all(NAME.match(a) for a in args))
+    return False
+
 
 
 def config():
@@ -65,17 +98,20 @@ def decide(mode, payload, cfg, calls, minutes):
     over = calls > cfg["max_tool_calls"] or minutes >= cfg["max_minutes"]
     if over:
         message = ("Usage guard: this cloud session reached its budget (%s). It is a per-session cap, not your "
-                   "plan usage. To continue, start a new session or raise the limit in "
-                   ".claude/usage-guard/budget.json." % used)
-        if mode == "prompt":
-            return {"decision": "block", "reason": message}
+                   "plan usage. To continue, start a new session (the limit is in .claude/usage-guard/budget.json)."
+                   % used)
+        how = (" Other tools are refused. To save work, run one plain git command at a time: add, then "
+               "commit -m \"one line\", then push origin <branch>; no $ ( ) < > ; & | characters. "
+               "Then stop and tell the user.")
+        if mode == "prompt":    # never block the prompt: the user must still be able to ask for a commit
+            return {"systemMessage": message,
+                    "hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+                                           "additionalContext": message + how}}
         command = (payload.get("tool_input") or {}).get("command", "")
-        if payload.get("tool_name") == "Bash" and SAVE_COMMAND.match(str(command)):
+        if payload.get("tool_name") == "Bash" and saves_work(str(command)):
             return None
-        return {"hookSpecificOutput": {
-            "hookEventName": "PreToolUse", "permissionDecision": "deny",
-            "permissionDecisionReason": message + " Only git add, commit, push, status, diff and log still run. "
-                                        "Save the work, then stop and tell the user."}}
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                       "permissionDecisionReason": message + how}}
     share = max(calls / cfg["max_tool_calls"], minutes / cfg["max_minutes"]) * 100
     if share >= cfg["warn_percent"] and (mode == "prompt" or payload.get("tool_name") in ("Agent", "Task")):
         note = ("Usage guard: this cloud session is near its budget (%s). Keep the work focused, avoid "
@@ -92,7 +128,10 @@ def main(argv):
     if mode not in ("prompt", "pretool"):
         return
     payload = json.load(sys.stdin)
-    calls, minutes = track(str(payload.get("session_id") or ""), mode == "pretool", time.time())
+    session = str(payload.get("session_id") or "")
+    if not session:
+        return      # without an id the count would be shared between sessions: allow instead
+    calls, minutes = track(session, mode == "pretool", time.time())
     answer = decide(mode, payload, config(), calls, minutes)
     if answer:
         print(json.dumps(answer))

@@ -41,7 +41,9 @@ class BudgetTests(InProcess):
         for _ in range(3):
             self.assertIsNone(self.hook("pretool", limits={"max_tool_calls": 3}))
         self.assertTrue(self.denied(self.hook("pretool", limits={"max_tool_calls": 3})))
-        self.assertEqual(self.hook("prompt", limits={"max_tool_calls": 3})["decision"], "block")
+        over = self.hook("prompt", limits={"max_tool_calls": 3})
+        self.assertNotIn("decision", over)          # the user can still type "commit and push"
+        self.assertIn("reached its budget", over["systemMessage"])
 
     def test_each_session_has_its_own_budget(self):
         self.hook("pretool", limits={"max_tool_calls": 1})
@@ -57,10 +59,15 @@ class BudgetTests(InProcess):
                                                      "tool_input": {"command": command}},
                                          limits={"max_tool_calls": 1}))
 
-        for ok in ("git status", 'git commit -m "save work"', "git push -u origin x", "git add -A"):
+        for ok in ("git status --short", 'git commit -m "save work"', 'git commit -a -m "x"', "git add -A",
+                   "git add src/a.py", "git push", "git push -u origin feat/x", "git log --oneline -5",
+                   "git diff --stat"):
             self.assertFalse(run(ok), ok)
         for bad in ("git status && rm -rf .", "git log | sh", "git diff > f", "git commit -m $(curl x)",
-                    "git status\nls", "gitx push", "git reset --hard"):
+                    "git status\nls", "gitx push", "git reset --hard", 'git push --receive-pack="touch p" ../b HEAD',
+                    "git push --receive=sh origin main", "git push ext::sh main", "git push /tmp/repo main",
+                    "git diff --output=budget.json", "git log --output=x", "git commit --amend",
+                    'git commit -m "unclosed', "git add --pathspec-from-file=x", "git", "git add"):
             self.assertTrue(run(bad), bad)
         self.assertTrue(run("git status", tool="Write"))
 
@@ -91,6 +98,10 @@ class BudgetTests(InProcess):
                 self.assertIsNone(self.hook("pretool", env=env, limits=limits))
         self.assertIsNone(self.hook("statusline"))
         self.assertFalse(os.path.exists(self.env["AUG_BUDGET_DIR"]))
+
+    def test_no_session_id_allows(self):
+        for _ in range(3):
+            self.assertIsNone(self.hook("pretool", {"tool_name": "Bash"}, limits={"max_tool_calls": 1}))
 
     def test_bad_input_fails_open(self):
         p = subprocess.run([sys.executable, SCRIPT, "pretool"], input="not json", capture_output=True,
@@ -133,7 +144,7 @@ class CloudInstallTests(InProcess):
         self.assertEqual(self.read(self.settings_file), {"model": "opus", "hooks": {"PreToolUse": [mine],
                                                                                     "Stop": "keep"}})
         self.assertFalse(os.path.exists(self.folder))
-        self.assertIn("budget hooks removed", self.aug("cloud", "uninstall", self.project)[1])
+        self.assertIn("nothing to remove", self.aug("cloud", "uninstall", self.project)[1])
 
     def test_errors_change_nothing(self):
         os.makedirs(os.path.dirname(self.settings_file))
@@ -144,6 +155,35 @@ class CloudInstallTests(InProcess):
         self.assertEqual(self.aug("cloud", "install", self.project + "-missing")[0], 1)
         with self.assertRaises(SystemExit):
             self.call(self.aug, "cloud", "install", self.project, "--minutes", "0")
+
+    def test_uninstall_keeps_files_it_does_not_own(self):
+        os.makedirs(self.folder)
+        own = os.path.join(self.folder, "guard.py")
+        open(own, "w").close()
+        self.assertEqual(cloud.uninstall(self.project), ["nothing to remove"])
+        cloud.install(self.project)
+        cloud.uninstall(self.project)
+        self.assertTrue(os.path.exists(own))
+
+    def test_home_folder_is_refused(self):
+        os.makedirs(self.legacy, exist_ok=True)
+        for action in ("install", "uninstall"):
+            self.assertEqual(self.aug("cloud", action, self.home)[0], 1, action)
+        self.assertTrue(os.path.isdir(self.legacy))
+
+    def test_bad_budget_or_failed_write_is_an_error(self):
+        self.write(os.path.join(self.folder, "budget.json"), {"max_tool_calls": "200"})
+        self.assertEqual(self.aug("cloud", "install", self.project)[0], 1)
+        self.assertFalse(os.path.exists(self.settings_file))
+        os.remove(os.path.join(self.folder, "budget.json"))
+        with mock.patch.object(cloud.core, "write_json_atomic", return_value=False):
+            self.assertEqual(self.aug("cloud", "install", self.project)[0], 1)
+
+    def test_existing_settings_are_backed_up_outside_the_project(self):
+        self.write(self.settings_file, {"model": "opus"})
+        cloud.install(self.project)
+        backups = os.path.join(self.state, "backups")
+        self.assertEqual(self.read(os.path.join(backups, os.listdir(backups)[0])), {"model": "opus"})
 
     def test_empty_project(self):
         self.assertEqual(cloud.uninstall(self.project), ["nothing to remove"])
