@@ -95,9 +95,11 @@ class DesktopToolTests(InProcess):
         self.assertIsNone(self.run_hook("pretool", {"tool_name": "Bash"},
                                         env={"CLAUDE_CODE_ENTRYPOINT": "cli"}))
 
-    def test_subagents_are_not_asked_and_do_not_use_up_the_request(self):
-        self.assertIsNone(self.run_hook("pretool", {"tool_name": "Read", "agent_id": "a1"}, env=DESKTOP))
-        self.assertIsNotNone(self.run_hook("pretool", {"tool_name": "Read"}, env=DESKTOP))
+    def test_subagents_are_asked_once_and_do_not_use_up_the_main_request(self):
+        sub = {"tool_name": "Read", "session_id": "s", "agent_id": "a1"}
+        self.assertIsNotNone(self.run_hook("pretool", sub, env=DESKTOP))
+        self.assertIsNone(self.run_hook("pretool", sub, env=DESKTOP))
+        self.assertIsNotNone(self.run_hook("pretool", {"tool_name": "Read", "session_id": "s"}, env=DESKTOP))
 
     def test_another_accounts_fresh_reading_does_not_stop_the_request(self):
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_ORGANIZATION_UUID": "a"}):

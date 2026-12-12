@@ -3,6 +3,8 @@
 ## Unreleased
 
 - New, Claude desktop app: the guard reads live usage from the app's own usage tool, saved by a new `PostToolUse` hook, and asks Claude to refresh it when it is more than 10 minutes old. Re-run `python install.py` to get it.
+- Claude desktop app: subagents are also asked to refresh an old reading, so long subagent work does not run on stale numbers.
+- If you added the cloud budget to a project before these fixes, run `aug cloud install` on it again and commit the result: the project keeps its own copy of the script.
 - Security fix: `aug cloud install|uninstall` refuses links in the project's `.claude` folder, which could copy a private file into the project or write outside it. Only the three budget keys are kept in `budget.json`.
 - Fix: after the cloud budget is used up, wildcards and braces outside quotes are refused (bash expansion could slip a flag past the save-work list).
 - Fix: the install self-test runs from the home folder, so Windows cannot pick up a `true` program from the current folder. The repository's secret scan no longer skips files with non-ASCII names.
