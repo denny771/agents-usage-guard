@@ -80,6 +80,12 @@ class CheckSecretsTests(unittest.TestCase):
         self.assertIn("private key block", r.stderr)
         self.assertIn("Anthropic key", r.stderr)
 
+    def test_non_ascii_file_names_are_scanned(self):
+        self.put("caf\u00e9.txt", "ghp_" + "a" * 36 + "\n")
+        self.git("add", "-A")
+        for args in ((), ("--staged",)):
+            self.assertEqual(self.check(*args).returncode, 1, args)
+
     def test_not_a_git_repo_is_a_noop(self):
         with tempfile.TemporaryDirectory() as d:
             r = subprocess.run([sys.executable, SCRIPT], cwd=d, capture_output=True, text=True)

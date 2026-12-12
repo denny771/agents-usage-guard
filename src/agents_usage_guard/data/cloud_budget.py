@@ -17,7 +17,7 @@ IDLE_CAP = 300          # "active minutes": the time between hook calls, but a l
 HERE = os.path.dirname(os.path.abspath(__file__))
 # After the limit a few plain git commands still run, so finished work can be saved. This is an allow list:
 # anything with shell characters, or a flag that is not named here, is refused.
-SHELL_CHARS = re.compile(r"[;&|<>`$()\\\n\r]")
+SHELL_CHARS = re.compile(r"[;&|<>`$(){}\\\n\r]")     # braces too: bash turns {-f,x} into -f x
 NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]*$")
 
 
@@ -101,7 +101,7 @@ def decide(mode, payload, cfg, calls, minutes):
                    "plan usage. To continue, start a new session (the limit is in .claude/usage-guard/budget.json)."
                    % used)
         how = (" Other tools are refused. To save work, run one plain git command at a time: add, then "
-               "commit -m \"one line\", then push origin <branch>; no $ ( ) < > ; & | characters. "
+               "commit -m \"one line\", then push origin <branch>; no $ ( ) { } < > ; & | characters. "
                "Then stop and tell the user.")
         if mode == "prompt":    # never block the prompt: the user must still be able to ask for a commit
             return {"systemMessage": message,

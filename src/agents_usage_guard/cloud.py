@@ -50,6 +50,18 @@ def _check_project(project):
         raise ValueError("this is your home folder, not a project (its .claude folder is your local setup)")
 
 
+def _refuse_links(project, settings_path, folder):
+    """A repository can contain links that point outside it. Following one would copy a private file into the
+    project (to be committed) or write over a file elsewhere, so every path we touch must be a plain one."""
+    root = os.path.realpath(project)
+    ours = [os.path.dirname(settings_path), folder, settings_path]
+    ours += [os.path.join(folder, name) for name in ("budget.json", "cloud_budget.py")]
+    for path in ours:
+        expected = os.path.join(root, os.path.relpath(path, os.path.abspath(project)))
+        if os.path.islink(path) or os.path.normcase(os.path.realpath(path)) != os.path.normcase(expected):
+            raise ValueError("%s is a link; nothing was changed. Replace it with a real file or folder." % path)
+
+
 def _backup(settings_path):
     """Kept in our state folder, not in the project, so it cannot be committed by accident."""
     if os.path.exists(settings_path):
@@ -68,11 +80,13 @@ def _write(path, obj):
 def install(project, tool_calls=None, minutes=None):
     _check_project(project)
     settings_path, folder = _paths(project)
+    _refuse_links(project, settings_path, folder)
     settings = installer.load_settings(settings_path)     # invalid JSON raises before anything is written
     budget_path = os.path.join(folder, "budget.json")
     old = core.read_json(budget_path)
     budget = {"max_tool_calls": 100, "max_minutes": 60, "warn_percent": 80}
-    budget.update(old if isinstance(old, dict) else {})
+    if isinstance(old, dict):
+        budget.update({key: old[key] for key in budget if key in old})     # only our keys are written back
     if tool_calls:
         budget["max_tool_calls"] = tool_calls
     if minutes:
@@ -103,6 +117,7 @@ def install(project, tool_calls=None, minutes=None):
 def uninstall(project):
     _check_project(project)
     settings_path, folder = _paths(project)
+    _refuse_links(project, settings_path, folder)
     lines = []
     if os.path.exists(settings_path):
         settings = installer.load_settings(settings_path)

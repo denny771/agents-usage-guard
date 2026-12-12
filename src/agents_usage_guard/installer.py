@@ -127,8 +127,11 @@ def run_command(command, fake):
     env.pop(core.ENV_OFF, None)
     env.pop(core.LEGACY_ENV_OFF, None)
     env.pop("CLAUDE_CODE_ENTRYPOINT", None)  # the self-test must not ask for a usage refresh
+    # The command ends in `|| true`. On Windows, cmd would look for `true` in the current folder first, so
+    # run from home and tell cmd not to search the current folder at all.
+    env["NoDefaultCurrentDirectoryInExePath"] = "1"
     return subprocess.run(command, shell=True, input='{"tool_name": "Bash"}', capture_output=True,
-                          text=True, env=env, timeout=30)
+                          text=True, env=env, timeout=30, cwd=core.home())
 
 
 def self_test(command):

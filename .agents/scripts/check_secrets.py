@@ -51,11 +51,11 @@ def main(argv):
         problems.append(f"{PROBE} is NOT git-ignored. Add '.agents/.secrets/*' to .gitignore.")
 
     if staged_only:
-        names = git("diff", "--cached", "--name-only", "--diff-filter=ACMR", cwd=root).stdout.split("\n")
-    else:
-        names = git("ls-files", cwd=root).stdout.split("\n")
-        names += git("diff", "--cached", "--name-only", "--diff-filter=ACMR", cwd=root).stdout.split("\n")
-    names = sorted({n.strip() for n in names if n.strip()})
+        names = git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR", cwd=root).stdout.split("\0")
+    else:       # -z: without it git quotes non-ASCII names and those files would be skipped
+        names = git("ls-files", "-z", cwd=root).stdout.split("\0")
+        names += git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR", cwd=root).stdout.split("\0")
+    names = sorted({n for n in names if n})
 
     for n in names:
         if n.startswith(SECRETS_DIR) and n not in ALLOWED:
