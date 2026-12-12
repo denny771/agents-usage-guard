@@ -77,6 +77,19 @@ Settings live in `~/.agents-usage-guard/config.json`.
 
 `aug off`, or create the file `~/.agents-usage-guard/override`, or set `AGENTS_USAGE_GUARD_OFF=1`. The old prototype's override file and `CLAUDE_GUARD_OFF=1` still work. Takes effect on the next prompt or tool call. In the desktop app the file is the practical switch.
 
+## Cloud sessions (claude.ai/code)
+
+Your local install does nothing there, and a cloud session cannot see your usage percentage (checked on a real session). What you can do is cap **each cloud session** by tool calls and active minutes:
+
+```bash
+python src/aug.py cloud install path/to/your/project                 # defaults: 100 tool calls, 60 minutes
+python src/aug.py cloud install . --tool-calls 200 --minutes 90      # your own limits
+```
+
+Then commit and push the project's `.claude/` folder. The guard warns at 80% of the budget, then refuses further tools and new prompts. `git add`, `commit`, `push`, `status`, `diff` and `log` still run so work is not lost. Remove it with `python src/aug.py cloud uninstall path/to/your/project`.
+
+Know the limits: this is **not your plan usage**; several sessions can still use up your week; it covers only repositories where you added it, in sessions with that one repository; a paused or resumed session keeps its count only while its machine keeps the temporary files; it is a guardrail, not a security boundary. Ordinary claude.ai chat cannot be stopped.
+
 ## Where the usage numbers come from (read this)
 
 Anthropic does not document a usage API, and hooks do not receive usage data. Candidate sources (all local files, all optional):

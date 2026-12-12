@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New: `aug cloud install|uninstall` adds an opt-in per-session budget (tool calls and active minutes) for Claude Code cloud sessions to a project. It is not your plan usage.
+- Tests run in-process; line coverage is checked in CI with a 90% floor.
+
 ## 0.1.1 (documentation, governance and CI; no change to how the guard works)
 
 - README: "Your data never leaves your computer" statement, supported-providers table, open tasks, contributing and issue links.

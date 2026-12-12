@@ -5,7 +5,7 @@ import os
 import sys
 import time
 
-from . import __version__, core, installer
+from . import __version__, cloud, core, installer
 from .adapters import claude as adapter
 from .providers import claude as provider
 
@@ -128,6 +128,26 @@ def cmd_uninstall(args):
     return 0
 
 
+def _positive(text):
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return value
+
+
+def cmd_cloud(args):
+    try:
+        if args.action == "install":
+            lines = cloud.install(args.project, args.tool_calls, args.minutes)
+        else:
+            lines = cloud.uninstall(args.project)
+    except Exception as e:
+        print(f"Error: {type(e).__name__}: {e}. Nothing was changed in settings.json.", file=sys.stderr)
+        return 1
+    print("\n".join(lines))
+    return 0
+
+
 def cmd_doctor(args):
     def line(level, text):
         print(f"[{level}] {text}")
@@ -214,6 +234,12 @@ def build_parser():
     u.add_argument("agent", nargs="?", default="claude", choices=core.AGENTS)
     u.add_argument("--purge", action="store_true", help="also delete all state files")
     u.set_defaults(fn=cmd_uninstall)
+    c = sub.add_parser("cloud", help="per-session budget for Claude Code cloud sessions, added to a project")
+    c.add_argument("action", choices=("install", "uninstall"))
+    c.add_argument("project", nargs="?", default=".", help="project folder (default: current)")
+    c.add_argument("--tool-calls", type=_positive, help="tool calls per session (default 100)")
+    c.add_argument("--minutes", type=_positive, help="active minutes per session (default 60)")
+    c.set_defaults(fn=cmd_cloud)
     sub.add_parser("doctor", help="check installation and usage sources").set_defaults(fn=cmd_doctor)
     return p
 
