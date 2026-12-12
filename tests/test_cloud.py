@@ -61,13 +61,15 @@ class BudgetTests(InProcess):
 
         for ok in ("git status --short", 'git commit -m "save work"', 'git commit -a -m "x"', "git add -A",
                    "git add src/a.py", "git push", "git push -u origin feat/x", "git log --oneline -5",
-                   "git diff --stat"):
+                   "git diff --stat", 'git commit -m "fix {id} and *?[x]"', "git commit -m 'a {b}'"):
             self.assertFalse(run(ok), ok)
         for bad in ("git status && rm -rf .", "git log | sh", "git diff > f", "git commit -m $(curl x)",
                     "git status\nls", "gitx push", "git reset --hard", 'git push --receive-pack="touch p" ../b HEAD',
                     "git push --receive=sh origin main", "git push ext::sh main", "git push /tmp/repo main",
                     "git diff --output=budget.json", "git log --output=x", "git commit --amend",
                     "git add {-f,ignored}", "git commit -m {x,--no-verify}",
+                    "git add *", "git add src/?.py", "git add [-]f", 'git add ""{-f,x}', 'git add {"-f",x}',
+                    'git commit -m "x"*',
                     'git commit -m "unclosed', "git add --pathspec-from-file=x", "git", "git add"):
             self.assertTrue(run(bad), bad)
         self.assertTrue(run("git status", tool="Write"))
