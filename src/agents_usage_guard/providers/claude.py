@@ -182,6 +182,9 @@ def from_desktop(now):
 # ---------- desktop app usage tool ----------
 # The tool is internal to the desktop app and UNDOCUMENTED: an app update may change or remove it.
 
+TOOL_WINDOWS = ("five_hour", "seven_day")
+
+
 def tool_snapshot_path():
     return core.path("snapshots", "claude_desktop_tool.json")
 
@@ -224,7 +227,15 @@ def save_tool_reading(response, now=None):
         snap[key] = {"used_percentage": w["percentUsed"], "resets_at": w.get("resetsAt")}
     if not snap:
         return False
-    snap.update(saved_at=now or time.time(), org=organization_id())
+    org = organization_id()
+    old = core.read_json(tool_snapshot_path())
+    if isinstance(old, dict) and old.get("org") == org:
+        # A reply without one window must not drop that limit. Only a value with a reset time is kept,
+        # so it still expires on its own.
+        for key in TOOL_WINDOWS:
+            if key not in snap and isinstance(old.get(key), dict) and old[key].get("resets_at"):
+                snap[key] = old[key]
+    snap.update(saved_at=now or time.time(), org=org)
     if not core.write_json_atomic(tool_snapshot_path(), snap):
         return False
     try:
@@ -249,19 +260,27 @@ def from_desktop_tool(now):
                    "desktop_tool", _num(snap.get("saved_at")) or 0)
 
 
-def claim_refresh(cfg, now=None):
+def claim_refresh(cfg, now=None, session=None):
     """True when the agent should be asked for a fresh reading: the saved one is older than
-    fresh_seconds and nobody was asked within that time."""
+    fresh_seconds and this session was not asked within that time."""
     now = now or time.time()
     fresh = cfg["fresh_seconds"]
     asked_path = core.path("snapshots", "claude_desktop_asked.json")
     saved = from_desktop_tool(now)  # None for another account's reading, so a switch asks at once
-    asked = core.read_json(asked_path)
-    for t in (saved and saved["observed_at"], _num(asked.get("asked_at")) if isinstance(asked, dict) else None):
+    if saved and 0 <= now - saved["observed_at"] < fresh:
+        return False
+    d = core.read_json(asked_path)
+    asked = {}  # session id -> when it was asked, recent entries only
+    for k, v in (d.items() if isinstance(d, dict) else ()):
+        t = _num(v)
         if t is not None and 0 <= now - t < fresh:
-            return False
+            asked[k] = t
+    session = str(session or "")
+    if session in asked:
+        return False
+    asked[session] = now
     # If the time cannot be recorded, stay quiet rather than ask on every call.
-    return core.write_json_atomic(asked_path, {"asked_at": now})
+    return core.write_json_atomic(asked_path, asked)
 
 
 # ---------- public entry ----------
@@ -298,7 +317,10 @@ def get_usage(cfg=None, now=None):
 
         cache = core.read_json(core.path("cache.json"))
         entry = cache.get("claude") if isinstance(cache, dict) else None
-        if isinstance(entry, dict):
+        # The desktop app names its account here; a terminal may be signed in to another one. Only the
+        # variable is compared, so a cache hit reads no further file.
+        org = os.environ.get("CLAUDE_CODE_ORGANIZATION_UUID")
+        if isinstance(entry, dict) and entry.get("org") == org:
             age = now - (_num(entry.get("fetched_at")) or 0)
             if 0 <= age < cfg["cache_seconds"]:
                 d = entry.get("data")
@@ -311,7 +333,7 @@ def get_usage(cfg=None, now=None):
 
         rs = [usable(r, now, fresh) for _, r in candidates(cfg, now) if r]
         data = merge([r for r in rs if r])
-        core.write_json_atomic(core.path("cache.json"), {"claude": {"fetched_at": now, "data": data}})
+        core.write_json_atomic(core.path("cache.json"), {"claude": {"fetched_at": now, "org": org, "data": data}})
         return data
     except Exception:
         return None

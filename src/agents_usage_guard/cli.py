@@ -208,6 +208,10 @@ def cmd_doctor(args):
             line("ok", f"source {name}: usable ({_age(r['observed_at'], now)})")
         else:
             line("warn", f"source {name}: found but not usable ({_age(r['observed_at'], now)}; window over or no reset time)")
+    tool = provider.from_desktop_tool(now)
+    if tool and (tool["five"] is None or tool["seven"] is None):
+        line("warn", "desktop usage tool: the 5-hour or weekly window is missing, so that limit is not "
+                     "checked from this source")
     if not live:
         line("warn", "no live usage source: the guard sees nothing and allows everything. "
                      "Desktop app: ask Claude to call its usage tool. Terminal CLI: `python install.py --statusline`.")

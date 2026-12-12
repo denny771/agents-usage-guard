@@ -105,6 +105,38 @@ class DesktopToolTests(InProcess):
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_ORGANIZATION_UUID": "b"}):
             self.assertTrue(provider.claim_refresh(core.load_config()))
 
+    def test_partial_reply_keeps_the_other_window(self):
+        provider.save_tool_reading(plan(10, 86))
+        only_five = plan(20, 0)
+        only_five["plan"]["windows"] = only_five["plan"]["windows"][:1]
+        self.assertTrue(provider.save_tool_reading(only_five))
+        u = provider.get_usage()
+        self.assertEqual((u["five_hour_pct"], u["seven_day_pct"]), (20, 86))
+
+    def test_doctor_reports_a_missing_window(self):
+        only_five = plan()
+        only_five["plan"]["windows"] = only_five["plan"]["windows"][:1]
+        provider.save_tool_reading(only_five)
+        _, out, _ = self.aug("doctor")
+        self.assertIn("window is missing", out)
+
+    def test_each_session_gets_its_own_request(self):
+        def call(session):
+            return self.run_hook("pretool", {"tool_name": "Bash", "session_id": session}, env=DESKTOP)
+
+        self.assertIsNotNone(call("a"))
+        self.assertIsNotNone(call("b"))
+        self.assertIsNone(call("a"))
+
+    def test_cache_of_another_account_is_not_used(self):
+        desktop = {"CLAUDE_CODE_ORGANIZATION_UUID": "a"}
+        with mock.patch.dict(os.environ, desktop):
+            provider.save_tool_reading(plan(85, 1))
+        self.write(os.path.join(self.home, ".claude.json"), {"oauthAccount": {"organizationUuid": "b"}})
+        self.assertIsNone(provider.get_usage())  # a terminal on another account fills the cache
+        with mock.patch.dict(os.environ, desktop):
+            self.assertEqual(provider.get_usage()["five_hour_pct"], 85)
+
     def test_asks_once_per_period_until_a_fresh_reading_arrives(self):
         out = self.run_hook("pretool", {"tool_name": "Bash"}, env=DESKTOP)["hookSpecificOutput"]
         self.assertEqual(out["hookEventName"], "PreToolUse")
