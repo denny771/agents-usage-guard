@@ -3,6 +3,7 @@ repository, so this writes into the project's .claude folder (merge-only, refuse
 import hashlib
 import os
 import shutil
+import tempfile
 
 from . import core, installer
 
@@ -77,6 +78,19 @@ def _write(path, obj):
         raise OSError("could not write %s" % path)
 
 
+def _copy(source, target):
+    """Replace the file instead of writing into it: an existing hard link would change its other name too."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), suffix=".tmp")
+    os.close(fd)
+    try:
+        shutil.copyfile(source, tmp)
+        os.chmod(tmp, 0o644)        # mkstemp makes it owner-only; this file is meant to be committed and read
+        os.replace(tmp, target)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
 def install(project, tool_calls=None, minutes=None):
     _check_project(project)
     settings_path, folder = _paths(project)
@@ -103,8 +117,8 @@ def install(project, tool_calls=None, minutes=None):
             group = {"matcher": matcher, **group}
         hooks.setdefault(event, []).append(group)
     os.makedirs(folder, exist_ok=True)
-    shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "cloud_budget.py"),
-                    os.path.join(folder, "cloud_budget.py"))
+    _copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "cloud_budget.py"),
+          os.path.join(folder, "cloud_budget.py"))
     _write(budget_path, budget)
     _backup(settings_path)
     _write(settings_path, settings)      # last: hooks never point at files that are not there

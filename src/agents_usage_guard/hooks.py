@@ -39,7 +39,7 @@ def run_hook(agent, mode):
     out = adapter.hook_output(mode, level, details, payload) if usage else None  # unknown usage: allow
     # A subagent (agent_id) is asked too, or long subagent work would run on an old reading. Each is counted
     # apart, because one without the tool must not use up the main session's request.
-    asker = "/".join(str(payload[k]) for k in ("session_id", "agent_id") if payload.get(k))
+    asker = json.dumps([str(payload.get(k) or "") for k in ("session_id", "agent_id")])  # no two pairs alike
     if (level != "stop" and adapter.in_desktop_app() and payload.get("tool_name") != adapter.USAGE_TOOL
             and provider.claim_refresh(cfg, session=asker)):
         out = out or {}

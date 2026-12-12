@@ -86,6 +86,15 @@ class CheckSecretsTests(unittest.TestCase):
         for args in ((), ("--staged",)):
             self.assertEqual(self.check(*args).returncode, 1, args)
 
+    def test_file_names_that_are_not_utf8_are_scanned(self):
+        try:
+            with open(os.path.join(os.fsencode(self.repo), b"bad\xff.txt"), "wb") as f:
+                f.write(b"ghp_" + b"a" * 36 + b"\n")
+        except (OSError, ValueError):
+            self.skipTest("this file system needs UTF-8 names")
+        self.git("add", "-A")
+        self.assertEqual(self.check().returncode, 1)
+
     def test_not_a_git_repo_is_a_noop(self):
         with tempfile.TemporaryDirectory() as d:
             r = subprocess.run([sys.executable, SCRIPT], cwd=d, capture_output=True, text=True)
