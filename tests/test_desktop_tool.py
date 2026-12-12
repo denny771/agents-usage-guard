@@ -95,6 +95,16 @@ class DesktopToolTests(InProcess):
         self.assertIsNone(self.run_hook("pretool", {"tool_name": "Bash"},
                                         env={"CLAUDE_CODE_ENTRYPOINT": "cli"}))
 
+    def test_subagents_are_not_asked_and_do_not_use_up_the_request(self):
+        self.assertIsNone(self.run_hook("pretool", {"tool_name": "Read", "agent_id": "a1"}, env=DESKTOP))
+        self.assertIsNotNone(self.run_hook("pretool", {"tool_name": "Read"}, env=DESKTOP))
+
+    def test_another_accounts_fresh_reading_does_not_stop_the_request(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_ORGANIZATION_UUID": "a"}):
+            provider.save_tool_reading(plan())
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_ORGANIZATION_UUID": "b"}):
+            self.assertTrue(provider.claim_refresh(core.load_config()))
+
     def test_asks_once_per_period_until_a_fresh_reading_arrives(self):
         out = self.run_hook("pretool", {"tool_name": "Bash"}, env=DESKTOP)["hookSpecificOutput"]
         self.assertEqual(out["hookEventName"], "PreToolUse")

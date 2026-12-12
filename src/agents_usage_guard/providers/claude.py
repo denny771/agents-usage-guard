@@ -180,6 +180,7 @@ def from_desktop(now):
 
 
 # ---------- desktop app usage tool ----------
+# The tool is internal to the desktop app and UNDOCUMENTED: an app update may change or remove it.
 
 def tool_snapshot_path():
     return core.path("snapshots", "claude_desktop_tool.json")
@@ -254,9 +255,9 @@ def claim_refresh(cfg, now=None):
     now = now or time.time()
     fresh = cfg["fresh_seconds"]
     asked_path = core.path("snapshots", "claude_desktop_asked.json")
-    for p, key in ((tool_snapshot_path(), "saved_at"), (asked_path, "asked_at")):
-        d = core.read_json(p)
-        t = _num(d.get(key)) if isinstance(d, dict) else None
+    saved = from_desktop_tool(now)  # None for another account's reading, so a switch asks at once
+    asked = core.read_json(asked_path)
+    for t in (saved and saved["observed_at"], _num(asked.get("asked_at")) if isinstance(asked, dict) else None):
         if t is not None and 0 <= now - t < fresh:
             return False
     # If the time cannot be recorded, stay quiet rather than ask on every call.

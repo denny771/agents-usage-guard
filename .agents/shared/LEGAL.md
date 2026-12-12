@@ -76,6 +76,7 @@ Our Claude provider reads only local files, uses no OAuth token and makes no net
 - **Read this time:** EU and row terms, Business Terms, Codex auth, CI/CD auth and access-token pages, config reference and app-server docs (all partly or by summary).
 - **Unread:** version histories of the policies, and any part of those long pages the summaries dropped. Privacy policies were out of scope.
 
+- **Claude desktop usage tool (same day, no new reading):** the pages above were checked for the shipped provider, not for this tool in particular. Consumer Terms section 3 (bots and scripts) is the closest clause: here the official app's own agent calls the app's own tool, and no script of ours accesses the service. That is our interpretation. Sources: https://www.anthropic.com/legal/consumer-terms and https://code.claude.com/docs/en/legal-and-compliance. **Hard rule 3: needs the owner's written approval before merge.**
 - **Gemini:** not read (blocked, not shipped).
 
 ## Sources (verify yourself; several are secondary reporting)

@@ -16,7 +16,8 @@ LEGACY_HOOK_MARK = "usage-guard/guard.py"
 LEGACY_STATUS_MARK = "usage-guard/statusline.py"
 MODES = ("prompt", "pretool", "posttool")
 
-# Desktop app only: its own usage tool is the one live source there. The hook reads what the tool returns.
+# Desktop app only: its own (undocumented) usage tool is the one live source there. The hook reads what
+# the tool returns.
 USAGE_TOOL = "mcp__ccd_session_mgmt__get_usage"
 DESKTOP_ENTRYPOINT = "claude-desktop"
 REFRESH_NOTE = ("Usage guard: its usage reading is missing or old. Call the tool " + USAGE_TOOL +

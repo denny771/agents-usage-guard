@@ -37,8 +37,9 @@ def run_hook(agent, mode):
     usage = provider.get_usage(cfg)
     level, details = core.evaluate(usage, cfg["agents"][agent]) if usage else ("ok", [])
     out = adapter.hook_output(mode, level, details, payload) if usage else None  # unknown usage: allow
-    if (level != "stop" and adapter.in_desktop_app() and payload.get("tool_name") != adapter.USAGE_TOOL
-            and provider.claim_refresh(cfg)):
+    # Subagents (agent_id) may not have the tool, and must not use up the request.
+    if (level != "stop" and adapter.in_desktop_app() and not payload.get("agent_id")
+            and payload.get("tool_name") != adapter.USAGE_TOOL and provider.claim_refresh(cfg)):
         out = out or {}
         note = adapter.refresh_output(mode)["hookSpecificOutput"]
         extra = out.setdefault("hookSpecificOutput", {"hookEventName": note["hookEventName"]})
