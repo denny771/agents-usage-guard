@@ -14,7 +14,24 @@ HOOK_MARK = 'aug.py" hook claude'
 STATUS_MARK = 'aug.py" statusline'
 LEGACY_HOOK_MARK = "usage-guard/guard.py"
 LEGACY_STATUS_MARK = "usage-guard/statusline.py"
-MODES = ("prompt", "pretool")
+MODES = ("prompt", "pretool", "posttool")
+
+# Desktop app only: its own (undocumented) usage tool is the one live source there. The hook reads what
+# the tool returns.
+USAGE_TOOL = "mcp__ccd_session_mgmt__get_usage"
+DESKTOP_ENTRYPOINT = "claude-desktop"
+REFRESH_NOTE = ("Usage guard: its usage reading is missing or old. Call the tool " + USAGE_TOOL +
+                " once now (load it with ToolSearch first if needed), then carry on with your task.")
+
+
+def in_desktop_app():
+    return os.environ.get("CLAUDE_CODE_ENTRYPOINT") == DESKTOP_ENTRYPOINT
+
+
+def refresh_output(mode):
+    """Ask the agent to fetch a fresh reading. Allows the call."""
+    event = "UserPromptSubmit" if mode == "prompt" else "PreToolUse"
+    return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": REFRESH_NOTE}}
 
 
 def settings_path():
@@ -35,12 +52,14 @@ def hook_output(mode, level, details, payload):
             return {"systemMessage": note,
                     "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": note}}
         return None
+    tool = payload.get("tool_name") if isinstance(payload, dict) else None
+    if tool == USAGE_TOOL:
+        return None  # never block the tool that reports usage
     if level == "stop":
         msg = core.stop_message(details)
         return {"continue": False, "stopReason": msg,
                 "hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                        "permissionDecisionReason": msg + " Stop working now and tell the user."}}
-    tool = payload.get("tool_name") if isinstance(payload, dict) else None
     if level == "warn" and tool in ("Agent", "Task"):
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse",
                                        "additionalContext": core.WARN_NOTE.format(details[0])}}
@@ -100,7 +119,8 @@ def strip_ours(settings):
 
 def add_hooks(settings, python, script):
     hooks = settings.setdefault("hooks", {})
-    for event, matcher, mode in (("UserPromptSubmit", None, "prompt"), ("PreToolUse", "*", "pretool")):
+    for event, matcher, mode in (("UserPromptSubmit", None, "prompt"), ("PreToolUse", "*", "pretool"),
+                                 ("PostToolUse", USAGE_TOOL, "posttool")):
         group = {"hooks": [{"type": "command", "command": hook_command(python, script, mode), "timeout": 10}]}
         if matcher:
             group = {"matcher": matcher, **group}

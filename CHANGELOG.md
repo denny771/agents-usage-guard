@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New, Claude desktop app: the guard reads live usage from the app's own usage tool, saved by a new `PostToolUse` hook, and asks Claude to refresh it when it is more than 10 minutes old. Re-run `python install.py` to get it.
+- Fix: hook input is read as UTF-8 on every platform.
 - New: `aug cloud install|uninstall` adds an opt-in per-session budget (tool calls and active minutes) for Claude Code cloud sessions to a project. It is not your plan usage.
 - Tests run in-process; line coverage is checked in CI with a 90% floor.
 

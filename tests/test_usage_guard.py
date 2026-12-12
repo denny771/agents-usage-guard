@@ -48,7 +48,7 @@ class Base(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         for k in ("AGENTS_USAGE_GUARD_HOME", "AGENTS_USAGE_GUARD_OFF", "AGENTS_USAGE_GUARD_FAKE",
-                  "CLAUDE_GUARD_OFF", "USAGE_GUARD_FAKE", "CLAUDE_CODE_ORGANIZATION_UUID"):
+                  "CLAUDE_GUARD_OFF", "USAGE_GUARD_FAKE", "CLAUDE_CODE_ORGANIZATION_UUID", "CLAUDE_CODE_ENTRYPOINT"):
             os.environ.pop(k, None)
         self.addCleanup(self._tmp.cleanup)
 
@@ -402,7 +402,7 @@ class InstallerTests(Base):
         s = self.settings()
         cmds = [h["command"] for ev in s["hooks"].values() for g in ev for h in g["hooks"]]
         self.assertFalse([c for c in cmds if "usage-guard/guard.py" in c])
-        self.assertEqual(len([c for c in cmds if "aug.py" in c]), 2)
+        self.assertEqual(len([c for c in cmds if "aug.py" in c]), 3)
         self.assertIn("echo mine", cmds)
         self.assertEqual(s["model"], "opus")
         self.assertIn("aug.py", s["statusLine"]["command"])  # legacy status line replaced, not lost

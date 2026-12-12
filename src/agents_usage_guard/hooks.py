@@ -5,15 +5,24 @@ import sys
 from . import core
 
 
+def _read_stdin():
+    """The JSON the agent sends, read as UTF-8 (Windows would otherwise use the local code page)."""
+    try:
+        buf = getattr(sys.stdin, "buffer", None)
+        text = buf.read().decode("utf-8", "replace") if buf else sys.stdin.read()
+        return json.loads(text)
+    except Exception:
+        return {}
+
+
 def run_hook(agent, mode):
     if agent != "claude":
         return
     from .adapters import claude as adapter
     if mode not in adapter.MODES:
         return
-    try:
-        payload = json.load(sys.stdin)
-    except Exception:
+    payload = _read_stdin()
+    if not isinstance(payload, dict):
         payload = {}
     if core.override_reason():
         return
@@ -21,21 +30,27 @@ def run_hook(agent, mode):
     if not cfg["enabled"] or not cfg["agents"][agent]["enabled"]:
         return
     from .providers import claude as provider
+    if mode == "posttool":
+        if payload.get("tool_name") == adapter.USAGE_TOOL:
+            provider.save_tool_reading(payload.get("tool_response"))
+        return
     usage = provider.get_usage(cfg)
-    if not usage:
-        return  # unknown usage: allow everything
-    level, details = core.evaluate(usage, cfg["agents"][agent])
-    out = adapter.hook_output(mode, level, details, payload)
+    level, details = core.evaluate(usage, cfg["agents"][agent]) if usage else ("ok", [])
+    out = adapter.hook_output(mode, level, details, payload) if usage else None  # unknown usage: allow
+    # Subagents (agent_id) may not have the tool, and must not use up the request.
+    if (level != "stop" and adapter.in_desktop_app() and not payload.get("agent_id")
+            and payload.get("tool_name") != adapter.USAGE_TOOL and provider.claim_refresh(cfg, session=payload.get("session_id"))):
+        out = out or {}
+        note = adapter.refresh_output(mode)["hookSpecificOutput"]
+        extra = out.setdefault("hookSpecificOutput", {"hookEventName": note["hookEventName"]})
+        extra["additionalContext"] = " ".join(filter(None, (extra.get("additionalContext"), note["additionalContext"])))
     if out:
         print(json.dumps(out))
 
 
 def run_statusline():
     """Status line: save official rate_limits for the hooks and print a short line."""
-    try:
-        data = json.load(sys.stdin)
-    except Exception:
-        data = {}
+    data = _read_stdin()
     import time
     from .providers import claude as provider
     rl = data.get("rate_limits") if isinstance(data, dict) else None

@@ -126,6 +126,7 @@ def run_command(command, fake):
     env.pop(core.LEGACY_ENV_FAKE, None)
     env.pop(core.ENV_OFF, None)
     env.pop(core.LEGACY_ENV_OFF, None)
+    env.pop("CLAUDE_CODE_ENTRYPOINT", None)  # the self-test must not ask for a usage refresh
     return subprocess.run(command, shell=True, input='{"tool_name": "Bash"}', capture_output=True,
                           text=True, env=env, timeout=30)
 
