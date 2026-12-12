@@ -3,6 +3,9 @@
 ## Unreleased
 
 - New, Claude desktop app: the guard reads live usage from the app's own usage tool, saved by a new `PostToolUse` hook, and asks Claude to refresh it when it is more than 10 minutes old. Re-run `python install.py` to get it.
+- Security fix: `aug cloud install|uninstall` refuses links in the project's `.claude` folder, which could copy a private file into the project or write outside it. Only the three budget keys are kept in `budget.json`.
+- Fix: after the cloud budget is used up, wildcards and braces outside quotes are refused (bash expansion could slip a flag past the save-work list).
+- Fix: the install self-test runs from the home folder, so Windows cannot pick up a `true` program from the current folder. The repository's secret scan no longer skips files with non-ASCII names.
 - Fix: hook input is read as UTF-8 on every platform.
 - New: `aug cloud install|uninstall` adds an opt-in per-session budget (tool calls and active minutes) for Claude Code cloud sessions to a project. It is not your plan usage.
 - Tests run in-process; line coverage is checked in CI with a 90% floor.

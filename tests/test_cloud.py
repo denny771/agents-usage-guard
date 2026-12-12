@@ -61,12 +61,15 @@ class BudgetTests(InProcess):
 
         for ok in ("git status --short", 'git commit -m "save work"', 'git commit -a -m "x"', "git add -A",
                    "git add src/a.py", "git push", "git push -u origin feat/x", "git log --oneline -5",
-                   "git diff --stat"):
+                   "git diff --stat", 'git commit -m "fix {id} and *?[x]"', "git commit -m 'a {b}'"):
             self.assertFalse(run(ok), ok)
         for bad in ("git status && rm -rf .", "git log | sh", "git diff > f", "git commit -m $(curl x)",
                     "git status\nls", "gitx push", "git reset --hard", 'git push --receive-pack="touch p" ../b HEAD',
                     "git push --receive=sh origin main", "git push ext::sh main", "git push /tmp/repo main",
                     "git diff --output=budget.json", "git log --output=x", "git commit --amend",
+                    "git add {-f,ignored}", "git commit -m {x,--no-verify}",
+                    "git add *", "git add src/?.py", "git add [-]f", 'git add ""{-f,x}', 'git add {"-f",x}',
+                    'git commit -m "x"*',
                     'git commit -m "unclosed', "git add --pathspec-from-file=x", "git", "git add"):
             self.assertTrue(run(bad), bad)
         self.assertTrue(run("git status", tool="Write"))
@@ -164,6 +167,50 @@ class CloudInstallTests(InProcess):
         cloud.install(self.project)
         cloud.uninstall(self.project)
         self.assertTrue(os.path.exists(own))
+
+    def link(self, target, path, folder=False):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            os.symlink(target, path, target_is_directory=folder)
+        except (OSError, NotImplementedError):
+            self.skipTest("this machine cannot create links")
+
+    def test_linked_files_are_refused_and_leak_nothing(self):
+        outside = os.path.join(self.home, "private.json")
+        for name, at in (("budget.json", self.folder), ("cloud_budget.py", self.folder),
+                         ("settings.json", os.path.dirname(self.settings_file))):
+            self.write(outside, {"token": "keep-me-private"})
+            path = os.path.join(at, name)
+            self.link(outside, path)
+            for action in ("install", "uninstall"):
+                code, _, err = self.aug("cloud", action, self.project)
+                self.assertEqual(code, 1, (name, action))
+                self.assertIn("is a link", err)
+            self.assertTrue(os.path.islink(path), name)
+            self.assertEqual(self.read(outside), {"token": "keep-me-private"})
+            os.remove(path)
+
+    def test_linked_folders_are_refused(self):
+        outside = os.path.join(self.home, "elsewhere")
+        os.makedirs(outside)
+        for path in (os.path.dirname(self.settings_file), self.folder):
+            self.link(outside, path, folder=True)
+            for action in ("install", "uninstall"):
+                self.assertEqual(self.aug("cloud", action, self.project)[0], 1, (path, action))
+            self.assertEqual(os.listdir(outside), [])
+            os.remove(path) if os.path.islink(path) else os.rmdir(path)
+
+    def test_dangling_link_is_refused(self):
+        target = os.path.join(self.home, "not-there")
+        self.link(target, os.path.join(self.folder, "budget.json"))
+        self.assertEqual(self.aug("cloud", "install", self.project)[0], 1)
+        self.assertFalse(os.path.exists(target))
+
+    def test_only_budget_keys_are_written_back(self):
+        path = os.path.join(self.folder, "budget.json")
+        self.write(path, {"max_tool_calls": 5, "token": "x"})
+        cloud.install(self.project)
+        self.assertEqual(self.read(path), {"max_tool_calls": 5, "max_minutes": 60, "warn_percent": 80})
 
     def test_home_folder_is_refused(self):
         os.makedirs(self.legacy, exist_ok=True)

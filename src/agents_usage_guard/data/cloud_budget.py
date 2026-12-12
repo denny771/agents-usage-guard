@@ -18,6 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # After the limit a few plain git commands still run, so finished work can be saved. This is an allow list:
 # anything with shell characters, or a flag that is not named here, is refused.
 SHELL_CHARS = re.compile(r"[;&|<>`$()\\\n\r]")
+# Bash expands these outside quotes, so `{-f,x}`, or `*` next to a file named -f, would become a flag.
+EXPANDS = re.compile(r"[{}*?\[]")
 NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]*$")
 
 
@@ -26,7 +28,10 @@ def saves_work(command):
         return False
     try:
         words = shlex.split(command)
+        raw = shlex.split(command, posix=False)      # keeps the quotes, to see what is outside them
     except ValueError:
+        return False
+    if any(EXPANDS.search(w) for w in raw if w[:1] not in ("'", '"')):
         return False
     if len(words) < 2 or words[0] != "git":
         return False
@@ -101,7 +106,7 @@ def decide(mode, payload, cfg, calls, minutes):
                    "plan usage. To continue, start a new session (the limit is in .claude/usage-guard/budget.json)."
                    % used)
         how = (" Other tools are refused. To save work, run one plain git command at a time: add, then "
-               "commit -m \"one line\", then push origin <branch>; no $ ( ) < > ; & | characters. "
+               "commit -m \"one line\", then push origin <branch>; no $ ( ) < > ; & | characters and no unquoted * ? [ { }. "
                "Then stop and tell the user.")
         if mode == "prompt":    # never block the prompt: the user must still be able to ask for a commit
             return {"systemMessage": message,
