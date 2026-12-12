@@ -33,7 +33,7 @@ A local tool that reads usage numbers for the user's own account and stops the u
 |---|---|---|
 | OAuth usage endpoint with the user's subscription token | Was the highest risk: undocumented, and reporting (secondary sources, Feb 2026) says Anthropic's terms do not allow subscription tokens outside its own products. | **Removed 2026-12-06 (owner decision).** No token handling or network code exists; a test checks this. Re-adding needs the owner's written approval and a terms check. |
 | Reading Claude's local caches (`~/.claude.json`, desktop `plan-usage-history.json`) | Low: the user's own files on their own machine; formats are unstable. | Read-only, never copied or sent. Verify no terms clause restricts it. |
-| Codex `account/rateLimits/read` via the user's own `codex app-server` | Low to medium: official CLI feature on the user's own login; no official statement found about third-party callers. | Spawn only the user's installed `codex`; never read its auth files. Verify against OpenAI terms before v0.2 ships. |
+| Codex `account/rateLimits/read` via the user's own `codex app-server` | Low to medium: official CLI feature on the user's own login; app-server docs reportedly restrict its authentication for commercial or hosted services (see the 2026-12-12 record). | Spawn only the user's installed `codex`; never read its auth files; stay local and open-source; verify that wording before v0.2 ships. |
 | Status line `rate_limits` | Low: documented, official data passed to the user's own status line command. | Preferred source. |
 | Hooks | Low: documented, official extension mechanism. | Use only documented formats. |
 | Trademarks | Low to medium if branding implies affiliation. | Rule 8. Name has no vendor marks. |
@@ -45,7 +45,7 @@ A local tool that reads usage numbers for the user's own account and stops the u
 ## Before any public release (checklist)
 
 - [x] OAuth decision: source removed (2026-12-06).
-- [ ] Read the current provider terms for each shipped provider and record the date and result here. First reading done by an agent on 2026-12-06 (record below); the owner still has to read and confirm.
+- [x] Read the current provider terms for each shipped provider and record the date and result here. Done by agents (2026-12-06 and 2026-12-12) at the owner's direction; the owner did not read them personally. Result for the shipped provider (Claude): no prohibition found. Not legal advice. Repeat before each release and before adding a provider.
 - [x] README has the "unofficial" disclaimer, the honest limits, and the "who this is for" section (checked 2026-12-06).
 - [x] No vendor logos or names in package, CLI or repo name (checked 2026-12-06).
 - [x] `python .agents/scripts/check_secrets.py` passes (57 files, 2026-12-06). History holds only the owner's own commit author names and emails, which the owner chose.
@@ -65,7 +65,15 @@ Our Claude provider reads only local files, uses no OAuth token and makes no net
 - **Codex docs** (moved to learn.chatgpt.com; Authentication page mostly secondhand, Pricing and CLI pages read; no dates shown): no restriction on third-party tools reading local session or rate-limit data, and none on automation (API keys are recommended for it). Silence is not permission. They say `~/.codex/auth.json` holds access tokens and must be treated like a password. Rule for us: the Codex provider never reads `auth.json` and never uses or copies a token.
 - **OpenAI Usage Policies** (effective 2026-11-20) and **Service Terms** (updated 2026-11-13): none found in what was read on local usage data or automation by end users. Service Terms section 4 (Codex) is only an output-licence note. Section 10 covers OpenAI software on customer systems ("may not modify, redistribute, or sublicense"); it is not stated whether the Codex CLI counts, so we never modify or redistribute Codex. Two nearby clauses stay in mind: "extract data or Output" programmatically, and circumventing rate limits. Our tool reads rate-limit numbers only and stops earlier, never later.
 - **Codex docs, further pages** (auth, sign-in-with-chatgpt, CLI, hooks, IDE and app pages read in full; config reference and app-server only partly, rest summary): still no restriction on third-party tools reading local data. The auth page recommends API keys for automation and says `auth.json` is like a password. The sign-in page covers partner apps that use the user's plan with the user's permission; we are not one and never request it. Silence is not permission.
-- **Not yet read:** Business Terms and EU/UK terms (different account types), the Codex CI/CD auth and enterprise token pages, the end of the config reference and app-server pages, and the version history of the policies.
+- **Not read on 2026-12-06** (partly covered on 2026-12-12 below): Business and EU/UK terms, Codex CI/CD and token pages, rest of the config reference and app-server pages, policy version histories.
+
+### Reading of 2026-12-12 (by an agent, mostly through page summaries; not legal advice)
+
+- **Claude (shipped):** no prohibition found. Silence is not permission. Anthropic's Usage Policy is now dated 2026-12-08 (was 2026-11-12); nothing read in it fits this tool. Commercial Terms and Service Specific Terms: no relevant bar found. Claude Code legal page (read in full): the credential limits do not apply, we use none.
+- **OpenAI:** Terms of Use (row, EU) bar programmatic extraction of data or Output and circumventing rate limits; Business Terms 3.3(i) bars avoiding usage limits (we only stop earlier). Usage Policies and Service Terms: no relevant bar found.
+- **Codex app-server docs** (https://learn.chatgpt.com/docs/app-server.md, summary only, **wording unverified**): document `account/rateLimits/read`, and say app-server authentication "has never been permitted for commercial or hosted services"; local and open-source apps already built may continue, and Sign in with ChatGPT is recommended. **Open before v0.2:** confirm the wording and whether it covers a new, local, open-source, rate-limit-only reader. Until then, no commercial or hosted use, and no login or credit methods.
+- **Unread:** version histories of the policies. Privacy policies were out of scope.
+
 - **Gemini:** not read (blocked, not shipped).
 
 ## Sources (verify yourself; several are secondary reporting)
