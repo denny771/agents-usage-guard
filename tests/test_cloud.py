@@ -206,6 +206,19 @@ class CloudInstallTests(InProcess):
         self.assertEqual(self.aug("cloud", "install", self.project)[0], 1)
         self.assertFalse(os.path.exists(target))
 
+    def test_a_hard_linked_script_is_replaced_not_written_into(self):
+        outside = os.path.join(self.home, "keep.txt")
+        with open(outside, "w") as f:
+            f.write("keep me")
+        os.makedirs(self.folder)
+        try:
+            os.link(outside, os.path.join(self.folder, "cloud_budget.py"))
+        except OSError:
+            self.skipTest("this machine cannot create hard links")
+        cloud.install(self.project)
+        with open(outside) as f:
+            self.assertEqual(f.read(), "keep me")
+
     def test_only_budget_keys_are_written_back(self):
         path = os.path.join(self.folder, "budget.json")
         self.write(path, {"max_tool_calls": 5, "token": "x"})

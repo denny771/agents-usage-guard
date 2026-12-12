@@ -37,6 +37,12 @@ def git(*args, cwd=None):
     return subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=cwd)
 
 
+def git_names(*args, cwd=None):
+    """File names as git stores them: -z stops quoting, and bytes keep names that are not valid UTF-8."""
+    out = subprocess.run(["git", *args, "-z"], capture_output=True, cwd=cwd).stdout
+    return [os.fsdecode(n) for n in out.split(b"\0") if n]
+
+
 def main(argv):
     staged_only = "--staged" in argv
     top = git("rev-parse", "--show-toplevel")
@@ -51,11 +57,11 @@ def main(argv):
         problems.append(f"{PROBE} is NOT git-ignored. Add '.agents/.secrets/*' to .gitignore.")
 
     if staged_only:
-        names = git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR", cwd=root).stdout.split("\0")
-    else:       # -z: without it git quotes non-ASCII names and those files would be skipped
-        names = git("ls-files", "-z", cwd=root).stdout.split("\0")
-        names += git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR", cwd=root).stdout.split("\0")
-    names = sorted({n for n in names if n})
+        names = git_names("diff", "--cached", "--name-only", "--diff-filter=ACMR", cwd=root)
+    else:
+        names = git_names("ls-files", cwd=root)
+        names += git_names("diff", "--cached", "--name-only", "--diff-filter=ACMR", cwd=root)
+    names = sorted(set(names))
 
     for n in names:
         if n.startswith(SECRETS_DIR) and n not in ALLOWED:
