@@ -30,7 +30,7 @@ Agents never use the owner's bypass to push to `main`; they push to branches and
 
 ## Merge gate
 
-No pull request is merged before the checks in [MERGE_GATE.md](MERGE_GATE.md) are done: provider legal alignment first, then security, business logic, efficiency, tests and coverage, compatibility and docs, an independent agent review, and the owner's go-ahead. The `coverage` CI job is report-only; it is not in the ruleset's required checks.
+No pull request is merged before the checks in [MERGE_GATE.md](MERGE_GATE.md) are done: provider legal alignment first, then security, business logic, efficiency, tests and coverage, compatibility and docs, an independent agent review, and the owner's go-ahead. The `coverage` CI job fails under 90%; it is not yet in the ruleset's required checks.
 
 ## Checked and set on 2026-12-06
 
