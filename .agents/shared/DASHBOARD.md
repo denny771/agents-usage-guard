@@ -36,3 +36,13 @@ Calm, beautiful and fast: one HTML file with inline CSS and a little vanilla JS,
 ## Per-provider extension
 
 Each provider module returns its own descriptor (name, windows it supports, source health, settings it allows). The page renders cards from that descriptor, so adding a provider needs no page changes.
+
+## Unprotected places (owner requirement, 2026-12-12)
+
+The dashboard shows, next to the usage figures and not hidden in help, where the guard cannot protect:
+
+- Claude desktop app: often no usage data, so calls are allowed ([#31](https://github.com/denny771/agents-usage-guard/issues/31)).
+- Cloud sessions: per-session cap only, not a percentage stop ([#32](https://github.com/denny771/agents-usage-guard/issues/32)).
+- claude.ai web chat: cannot be stopped ([#33](https://github.com/denny771/agents-usage-guard/issues/33)).
+
+When there is no live usage source, say "unprotected" in words; never show 0% or a green state.
