@@ -9,7 +9,7 @@ import time
 import unittest
 from unittest import mock
 
-from test_usage_guard import SRC, TOOL, Base, fake, iso_in
+from test_usage_guard import SRC, TOOL, Base, fake
 
 sys.path.insert(0, SRC)
 
@@ -155,7 +155,10 @@ class ProviderEdgeTests(InProcess):
         for raw in ("unknown", "{bad", "[1]"):
             with mock.patch.dict(os.environ, {core.ENV_FAKE: raw}):
                 self.assertIsNone(provider.get_usage(), raw)
-        self.write(core.path("cache.json"), {"claude": {"fetched_at": time.time(), "data": None}})
+        now = time.time()
+        self.write(provider.snapshot_path(), {"saved_at": now, "rate_limits": {
+            "five_hour": {"used_percentage": 99, "resets_at": now + 3600}}})
+        self.write(core.path("cache.json"), {"claude": {"fetched_at": now, "data": None}})
         self.assertIsNone(provider.get_usage())
 
     def test_any_internal_error_means_unknown(self):
@@ -210,7 +213,7 @@ class CliInProcessTests(InProcess):
         self.assertIn("self-test passed", out)
         out = self.aug("doctor")[1]
         self.assertIn("[ok] PreToolUse", out)
-        self.assertIn("present", out)
+        self.assertIn("[ok] UserPromptSubmit: present", out)
         self.assertEqual(self.aug("uninstall")[0], 0)
         self.assertIn("no hooks installed", self.aug("doctor")[1])
 

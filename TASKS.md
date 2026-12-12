@@ -23,7 +23,6 @@ Rules that apply to every task: [CONTRIBUTING.md](CONTRIBUTING.md), [`.agents/sh
 | Same check on **Linux** | Easy | A Linux machine with Claude Code |
 | Check hooks fire in the Claude **desktop app** Code tab and report which usage sources exist there | Easy | Claude desktop app |
 | Bring the hook under 150 ms (currently about 190 ms) | Medium | Python profiling |
-| Read each provider's current terms and tick the checklist in `LEGAL.md` | Easy | Reading, no code |
 
 ## Next (v0.2)
 

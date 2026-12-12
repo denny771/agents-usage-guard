@@ -45,14 +45,14 @@ A local tool that reads usage numbers for the user's own account and stops the u
 ## Before any public release (checklist)
 
 - [x] OAuth decision: source removed (2026-12-06).
-- [x] Read the current provider terms for each shipped provider and record the date and result here. Done by agents (2026-12-06 and 2026-12-12) at the owner's direction; the owner did not read them personally. Result for the shipped provider (Claude): no prohibition found. Not legal advice. Repeat before each release and before adding a provider.
+- [x] Read the current provider terms for each shipped provider and record the date and result here. Done by agents (2026-12-06 and 2026-12-12) at the owner's direction, mostly through page summaries; the owner did not read them personally. Result for the shipped provider (Claude): no prohibition found. Not legal advice. Repeat before each release and before adding a provider.
 - [x] README has the "unofficial" disclaimer, the honest limits, and the "who this is for" section (checked 2026-12-06).
 - [x] No vendor logos or names in package, CLI or repo name (checked 2026-12-06).
 - [x] `python .agents/scripts/check_secrets.py` passes (57 files, 2026-12-06). History holds only the owner's own commit author names and emails, which the owner chose.
 - [x] LICENSE present; CONTRIBUTING and SECURITY.md added.
 - [ ] Lawyer review if the owner wants real assurance.
 
-## Terms reading record (2026-12-06, by an agent; not legal advice, owner to confirm)
+## Terms reading record (2026-12-06, by an agent; not legal advice)
 
 Our Claude provider reads only local files, uses no OAuth token and makes no network calls (a test enforces it).
 
@@ -72,7 +72,8 @@ Our Claude provider reads only local files, uses no OAuth token and makes no net
 - **Claude (shipped):** no prohibition found. Silence is not permission. Anthropic's Usage Policy is now dated 2026-12-08 (was 2026-11-12); nothing read in it fits this tool. Commercial Terms and Service Specific Terms: no relevant bar found. Claude Code legal page (read in full): the credential limits do not apply, we use none.
 - **OpenAI:** Terms of Use (row, EU) bar programmatic extraction of data or Output and circumventing rate limits; Business Terms 3.3(i) bars avoiding usage limits (we only stop earlier). Usage Policies and Service Terms: no relevant bar found.
 - **Codex app-server docs** (https://learn.chatgpt.com/docs/app-server.md, summary only, **wording unverified**): document `account/rateLimits/read`, and say app-server authentication "has never been permitted for commercial or hosted services"; local and open-source apps already built may continue, and Sign in with ChatGPT is recommended. **Open before v0.2:** confirm the wording and whether it covers a new, local, open-source, rate-limit-only reader. Until then, no commercial or hosted use, and no login or credit methods.
-- **Unread:** version histories of the policies. Privacy policies were out of scope.
+- **Read this time:** EU and row terms, Business Terms, Codex auth, CI/CD auth and access-token pages, config reference and app-server docs (all partly or by summary).
+- **Unread:** version histories of the policies, and any part of those long pages the summaries dropped. Privacy policies were out of scope.
 
 - **Gemini:** not read (blocked, not shipped).
 
