@@ -19,7 +19,7 @@ Python 3.9+, standard library only. No dependencies.
 
 | Agent | Status | How it is stopped | Where usage comes from |
 |---|---|---|---|
-| Claude Code (CLI and desktop app) | **Working (v0.1.1)** | Official hooks: prompts are blocked and every tool call is denied | Local files only (see below); on some setups none is live, then nothing is stopped |
+| Claude Code (CLI and desktop app) | **Working (v0.1.1)** | Official hooks: prompts are blocked and every tool call is denied | Local files, and in the desktop app its usage tool (see below); if none is live, nothing is stopped |
 | OpenAI Codex | Planned (v0.2) | Its hooks, once verified | Its own local interface, to be verified |
 | Google Gemini / Antigravity | Blocked | Hooks exist, but no usable usage source yet | None documented |
 
@@ -92,16 +92,19 @@ Know the limits: this is **not your plan usage**; several sessions can still use
 
 ## Where the usage numbers come from (read this)
 
-Anthropic does not document a usage API, and hooks do not receive usage data. Candidate sources (all local files, all optional):
+Anthropic does not document a usage API, and hooks do not receive usage data. Candidate sources (all optional):
 
 1. **Status line snapshot.** Claude Code passes official `rate_limits` data to the status line command only; `--statusline` saves it for the hooks. Works in the terminal CLI. **On the desktop app (tested on Windows) the status line did not provide it.**
 2. **Claude desktop cache** (`plan-usage-history.json`). Has 5-hour and weekly percentages but no reset times, so it is used only while fresh (10 minutes). Windows layout verified; the macOS and Linux locations are unverified guesses.
 3. **The last usage response Claude Code keeps in `~/.claude.json`.** Used while its window is still open, because usage only rises inside a window (an old reading can only under-count). A window whose reset time has passed is treated as unknown.
-There is deliberately **no** source that logs in with your account token or calls a provider's servers: Anthropic's terms are reported to limit subscription tokens to its own products, so we left it out. The guard makes no network calls.
+4. **Claude desktop app usage tool** (verified on Windows). The app gives the agent a tool, `mcp__ccd_session_mgmt__get_usage`, with live percentages and reset times. A `PostToolUse` hook saves what it returns. When the saved reading is missing or more than 10 minutes old, the guard asks Claude to call the tool, at most once per 10 minutes. The tool is never blocked. Re-run `python install.py` to add this hook to an existing install.
+
+   Limits of source 4: it works only if Claude follows the request; usage can pass the stop level between two readings; each refresh costs a little quota; the tool is internal to the app and undocumented, so an app update can change or remove it.
+There is deliberately **no** source that logs in with your account token or calls a provider's servers: Anthropic's terms are reported to limit subscription tokens to its own products, so we left it out. The guard makes no network calls itself; in source 4 the desktop app fetches your usage, as it does for its own usage card.
 
 When several sources are usable, the highest value per window wins. Results are cached for 60 seconds.
 
-**If none of these is live on your setup, the guard sees nothing and allows everything.** That is deliberate, but check `aug doctor` to confirm you are actually protected. On the author's Windows desktop-app setup, the desktop cache and `~/.claude.json` copy were hours old, so coverage was weak.
+**If none of these is live on your setup, the guard sees nothing and allows everything.** That is deliberate, but check `aug doctor` to confirm you are actually protected. On the author's Windows desktop-app setup the two cached files were hours or days old, so source 4 is what protects it.
 
 ## Hook formats used
 
