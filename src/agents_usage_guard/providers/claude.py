@@ -4,13 +4,15 @@ Candidate sources (all optional, every failure just means "no candidate"):
   statusline  official `rate_limits` saved by the status line command (CLI; not seen on the desktop app)
   claude_json copy of the last usage response in ~/.claude.json (cachedUsageUtilization)
   desktop     plan-usage-history.json written by the Claude desktop app (has no reset times)
+  desktop_tool  what the desktop app's usage tool returned to the agent, saved by the PostToolUse hook
 
 Every reading is a lower bound on current usage while its window is open (usage only rises inside a
 window), so the candidates are merged by taking the highest value per window. A reading whose window
 already reset is dropped; a reading with no reset time is kept only while fresh.
-No network calls and no credentials are used: only local files the agent itself writes.
+The guard makes no network calls and reads no credentials: only local files and hook input.
 """
 import glob
+import json
 import os
 import time
 
@@ -177,17 +179,100 @@ def from_desktop(now):
     return reading(best[1].get("fh"), None, best[1].get("sd"), None, "desktop", best[0])
 
 
+# ---------- desktop app usage tool ----------
+
+def tool_snapshot_path():
+    return core.path("snapshots", "claude_desktop_tool.json")
+
+
+def _tool_data(response):
+    """The tool's JSON, from any of the shapes a hook may receive (text blocks, dict or string)."""
+    if isinstance(response, dict):
+        if "plan" in response:
+            return response
+        response = response.get("content")
+    if isinstance(response, str):
+        response = [{"text": response}]
+    for block in response if isinstance(response, list) else []:
+        try:
+            d = json.loads(block["text"])
+        except Exception:
+            continue
+        if isinstance(d, dict) and "plan" in d:
+            return d
+    return None
+
+
+def save_tool_reading(response, now=None):
+    """Save the plan windows from a usage tool response. Returns True if a reading was saved."""
+    d = _tool_data(response)
+    plan = d.get("plan") if d else None
+    if not isinstance(plan, dict) or plan.get("status") != "ok" or not isinstance(plan.get("windows"), list):
+        return False  # "unavailable" and the like must not replace a good reading
+    snap = {}
+    for w in plan["windows"]:
+        if not isinstance(w, dict) or _num(w.get("percentUsed")) is None:
+            continue
+        label = str(w.get("label") or "").lower()
+        if label.startswith("5-hour"):
+            key = "five_hour"
+        elif label.startswith("weekly") and "all models" in label:
+            key = "seven_day"
+        else:
+            continue
+        snap[key] = {"used_percentage": w["percentUsed"], "resets_at": w.get("resetsAt")}
+    if not snap:
+        return False
+    snap.update(saved_at=now or time.time(), org=organization_id())
+    if not core.write_json_atomic(tool_snapshot_path(), snap):
+        return False
+    try:
+        os.remove(core.path("cache.json"))  # or the old answer would be served for another minute
+    except OSError:
+        pass
+    return True
+
+
+def from_desktop_tool(now):
+    snap = core.read_json(tool_snapshot_path())
+    if not isinstance(snap, dict):
+        return None
+    org = organization_id()
+    if org and snap.get("org") and snap["org"] != org:
+        return None  # another account's usage
+    fh, sd = snap.get("five_hour") or {}, snap.get("seven_day") or {}
+    if not isinstance(fh, dict) or not isinstance(sd, dict):
+        return None
+    return reading(fh.get("used_percentage"), fh.get("resets_at"),
+                   sd.get("used_percentage"), sd.get("resets_at"),
+                   "desktop_tool", _num(snap.get("saved_at")) or 0)
+
+
+def claim_refresh(cfg, now=None):
+    """True when the agent should be asked for a fresh reading: the saved one is older than
+    fresh_seconds and nobody was asked within that time."""
+    now = now or time.time()
+    fresh = cfg["fresh_seconds"]
+    asked_path = core.path("snapshots", "claude_desktop_asked.json")
+    for p, key in ((tool_snapshot_path(), "saved_at"), (asked_path, "asked_at")):
+        d = core.read_json(p)
+        t = _num(d.get(key)) if isinstance(d, dict) else None
+        if t is not None and 0 <= now - t < fresh:
+            return False
+    # If the time cannot be recorded, stay quiet rather than ask on every call.
+    return core.write_json_atomic(asked_path, {"asked_at": now})
+
+
 # ---------- public entry ----------
 
 def candidates(cfg, now):
     """(name, reading-or-None) for every source, for `doctor` and `status`."""
     out = [("statusline", from_statusline(now)), ("claude_json", from_claude_json(now)),
-           ("desktop", from_desktop(now))]
+           ("desktop", from_desktop(now)), ("desktop_tool", from_desktop_tool(now))]
     return out
 
 
 def _fake():
-    import json
     raw = os.environ.get(core.ENV_FAKE) or os.environ.get(core.LEGACY_ENV_FAKE)
     if not raw:
         return False, None

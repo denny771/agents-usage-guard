@@ -210,7 +210,7 @@ def cmd_doctor(args):
             line("warn", f"source {name}: found but not usable ({_age(r['observed_at'], now)}; window over or no reset time)")
     if not live:
         line("warn", "no live usage source: the guard sees nothing and allows everything. "
-                     "Use the terminal CLI with `python install.py --statusline`.")
+                     "Desktop app: ask Claude to call its usage tool. Terminal CLI: `python install.py --statusline`.")
     return 0
 
 

@@ -17,6 +17,8 @@ python ~/.agents-usage-guard/app/aug.py usage
 
 It prints JSON like `{"five_hour_pct": 42.0, "seven_day_pct": 30.5, "five_hour_resets_at": "...", "seven_day_resets_at": "..."}`, or `unknown`. It caches for 60 s, so checking is cheap. Use the higher of the two percentages to pick a level. Thresholds live in `~/.agents-usage-guard/config.json` (or run `aug set claude 5h 70`) (defaults below).
 
+In the Claude desktop app, call the tool `mcp__ccd_session_mgmt__get_usage` first (load it with ToolSearch if needed). It is the live reading there, and a hook saves it for the guard. Do the same whenever the guard asks you to.
+
 ## Levels
 
 | Usage | What to do |
