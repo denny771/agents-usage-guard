@@ -219,6 +219,11 @@ class CloudInstallTests(InProcess):
         with open(outside) as f:
             self.assertEqual(f.read(), "keep me")
 
+    def test_a_failed_copy_leaves_no_temporary_file(self):
+        with mock.patch.object(cloud.shutil, "copyfile", side_effect=OSError("disk full")):
+            self.assertEqual(self.aug("cloud", "install", self.project)[0], 1)
+        self.assertEqual(os.listdir(self.folder), [])
+
     def test_only_budget_keys_are_written_back(self):
         path = os.path.join(self.folder, "budget.json")
         self.write(path, {"max_tool_calls": 5, "token": "x"})

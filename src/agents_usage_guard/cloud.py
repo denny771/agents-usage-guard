@@ -82,8 +82,13 @@ def _copy(source, target):
     """Replace the file instead of writing into it: an existing hard link would change its other name too."""
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), suffix=".tmp")
     os.close(fd)
-    shutil.copyfile(source, tmp)
-    os.replace(tmp, target)
+    try:
+        shutil.copyfile(source, tmp)
+        os.chmod(tmp, 0o644)        # mkstemp makes it owner-only; this file is meant to be committed and read
+        os.replace(tmp, target)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
 def install(project, tool_calls=None, minutes=None):
