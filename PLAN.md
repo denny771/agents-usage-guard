@@ -42,8 +42,8 @@ agent hook ──> adapter (per agent) ──> core.decide(usage, config) ──
 {
   "enabled": true,
   "agents": {
-    "claude": {"enabled": true, "stop_5h": 80, "stop_7d": 85, "warn": 60},
-    "codex":  {"enabled": true, "stop_5h": 80, "stop_7d": 85, "warn": 60}
+    "claude": {"enabled": true, "stop_5h": 80, "stop_7d": 85, "warn_5h": 60, "warn_7d": 60},
+    "codex":  {"enabled": true, "stop_5h": 80, "stop_7d": 85, "warn_5h": 60, "warn_7d": 60}
   },
   "cache_seconds": 60
 }
@@ -60,7 +60,7 @@ Scope
 - Refactor current scripts into core + claude provider + claude adapter under the new state dir; keep the old `~/.claude/usage-guard` path working via migration.
 - Claude providers: statusline snapshot, `~/.claude.json` cache, Claude Desktop `plan-usage-history.json` (check the real file format first; ours had a `samples[].u` object and was ~11 h old).
 - Hooks: UserPromptSubmit (`decision: block`), PreToolUse matcher `*` (`permissionDecision: deny` + `continue: false`), warn note via `systemMessage` + `additionalContext`.
-- CLI: `status`, `on`, `off`, `set <agent> <5h|7d|warn> <n>`, `warnings on|off`, `install`, `uninstall [--purge]`, `doctor`.
+- CLI: `status`, `on`, `off`, `set <agent> <5h|7d|warn|warn-5h|warn-7d> <n>`, `warnings on|off`, `install`, `uninstall [--purge]`, `doctor`.
 - Skill file (`SKILL.md`) installed for Claude.
 - Installer: merge-only, backup, idempotent, refuses invalid JSON.
 Verify first

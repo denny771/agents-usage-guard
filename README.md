@@ -29,8 +29,8 @@ Only the Claude row is implemented and tested. See [PLAN.md](PLAN.md) for the ro
 
 | Usage | Behaviour |
 |---|---|
-| under 60% | nothing |
-| 60% and up | prompts get a note telling Claude to avoid parallel agents and use a cheaper model for subagents (nothing with warnings off) |
+| both windows under their warn level (60% by default) | nothing |
+| 5-hour or weekly at its warn level | prompts get a note telling Claude to avoid parallel agents and use a cheaper model for subagents (nothing with warnings off) |
 | 5-hour at 80% or weekly at 85% | prompts are blocked; every tool call is denied and the turn is stopped, so a long task halts mid-way |
 | usage unknown | everything is allowed. A broken or unreachable data source never locks you out |
 
@@ -67,16 +67,16 @@ Run `python ~/.agents-usage-guard/app/aug.py <command>` (alias it to `aug` if yo
 | `status` | switch state, thresholds, current usage, source and age |
 | `usage` | usage as JSON, or `unknown` |
 | `off` / `on` | turn the guard off (creates an override file) / on again |
-| `set claude 5h 70` | change a threshold (`5h`, `7d`, `warn`); also `enabled on\|off` |
+| `set claude 5h 70` | change a threshold: stop `5h`, `7d`; warn `warn-5h`, `warn-7d`, or `warn` for both; also `enabled on\|off` |
 | `warnings off` / `warnings on` | stop or resume the usage warnings, for every provider; the hard stop is not affected |
 | `install` / `uninstall [--purge]` | add or remove the hooks |
 | `doctor` | check the installation and every usage source, and say what is blind |
 
-Settings live in `~/.agents-usage-guard/config.json`.
+Settings live in `~/.agents-usage-guard/config.json`. Each agent has `stop_5h`, `stop_7d`, `warn_5h` and `warn_7d`. The older single `warn` key still works, but only for a window that has no `warn_5h` or `warn_7d` of its own (a newly created config has both).
 
 ## Turning the warnings off
 
-Past the warn level (60% by default) the guard tells the agent to conserve quota: no parallel subagents, a cheaper model. If you do not want that, run `aug warnings off` (or set `"warnings": false` in `config.json`). It applies to every provider, and the stop at your limits works exactly as before. The desktop app may still ask the agent to refresh an old reading, because the stop depends on it. A project with the cloud budget keeps its own copy of the setting: run `cloud install` there again and commit. The setting of whoever runs `cloud install` wins, so a value edited into `budget.json` by hand is replaced.
+Past a warn level (60% by default, set separately for the 5-hour and weekly windows) the guard tells the agent to conserve quota: no parallel subagents, a cheaper model. If you do not want that, run `aug warnings off` (or set `"warnings": false` in `config.json`). It applies to every provider, and the stop at your limits works exactly as before. The desktop app may still ask the agent to refresh an old reading, because the stop depends on it. A project with the cloud budget keeps its own copy of the setting: run `cloud install` there again and commit. The setting of whoever runs `cloud install` wins, so a value edited into `budget.json` by hand is replaced.
 
 ## Switching it off (urgent work)
 

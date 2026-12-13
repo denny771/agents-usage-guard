@@ -76,6 +76,70 @@ class CoreTests(InProcess):
         self.assertIn("in 0h 00m", core.fmt_reset("2000-01-01T00:00:00+00:00"))
 
 
+class WarnWindowTests(InProcess):
+    def levels(self, agent=None):
+        if agent is not None:
+            self.config({"agents": {"claude": agent}})
+        a = core.load_config()["agents"]["claude"]
+        return a["warn_5h"], a["warn_7d"]
+
+    def test_old_warn_key_is_the_fallback_for_both(self):
+        self.assertEqual(self.levels(), (60, 60))
+        self.assertEqual(self.levels({"warn": 50}), (50, 50))
+        self.assertEqual(self.levels({"warn": 50, "warn_7d": 70}), (50, 70))
+        self.assertEqual(self.levels({"warn": 50, "warn_5h": 40}), (40, 50))
+        self.assertEqual(self.levels({"warn_5h": 40}), (40, 60))
+
+    def test_bad_values_fall_back_and_are_reported(self):
+        self.assertEqual(self.levels({"warn": 50, "warn_5h": 0, "warn_7d": "x"}), (50, 50))
+        problems = core.config_warnings()
+        self.assertEqual(len(problems), 2)
+        self.assertIn("agents.claude.warn_5h", problems[0])
+        self.assertIn("agents.claude.warn_7d", problems[1])
+        self.assertEqual(self.levels({"warn": "x", "warn_7d": 70}), (60, 70))
+
+    def test_each_window_uses_its_own_level(self):
+        self.config({"agents": {"claude": {"warn_5h": 70, "warn_7d": 40}}})
+        a = core.load_config()["agents"]["claude"]
+        for five, seven, level in ((69, 39, "ok"), (70, 1, "warn"), (1, 40, "warn"), (65, None, "ok"),
+                                   (None, 65, "warn"), (80, 1, "stop"), (1, 85, "stop")):
+            self.assertEqual(core.evaluate({"five_hour_pct": five, "seven_day_pct": seven}, a)[0],
+                             level, (five, seven))
+
+    def test_warn_levels_never_move_the_stop(self):
+        for warnings in (True, False):
+            self.config({"warnings": warnings, "agents": {"claude": {"warn_5h": 100, "warn_7d": 100}}})
+            a = core.load_config()["agents"]["claude"]
+            self.assertEqual(core.evaluate({"five_hour_pct": 80}, a)[0], "stop")
+            self.assertEqual(core.evaluate({"seven_day_pct": 85}, a)[0], "stop")
+        self.config({"warnings": False, "agents": {"claude": {"warn_5h": 10, "warn_7d": 10}}})
+        a = core.load_config()["agents"]["claude"]
+        self.assertEqual(core.evaluate({"five_hour_pct": 70, "seven_day_pct": 70}, a), ("ok", []))
+
+    def test_set_one_window_or_both(self):
+        self.config({"agents": {"claude": {"warn": 50}}})
+        self.assertEqual(self.aug("set", "claude", "warn-5h", "70")[0], 0)
+        self.assertEqual(self.levels(), (70, 50))
+        self.assertEqual(self.aug("set", "claude", "warn-7d", "75")[0], 0)
+        self.assertEqual(self.levels(), (70, 75))
+        out = self.aug("set", "claude", "warn", "55")[1]
+        self.assertIn("claude.warn_5h = 55", out)
+        self.assertIn("claude.warn_7d = 55", out)
+        self.assertEqual(self.levels(), (55, 55))
+        self.assertNotIn("warn", self.read(core.path("config.json"))["agents"]["claude"])
+        self.assertEqual(self.aug("set", "claude", "warn-5h", "101")[0], 2)
+        self.assertEqual(self.levels(), (55, 55))
+
+    def test_status_shows_both_levels(self):
+        self.config({"agents": {"claude": {"warn_5h": 40, "warn_7d": 70}}})
+        self.assertIn("warn at 5h >= 40%, 7d >= 70%", self.aug("status")[1])
+
+    def test_legacy_warn_migrates_to_both_windows(self):
+        self.write(os.path.join(self.legacy, "config.json"), {"warn_pct": 50})
+        installer.ensure_config()
+        self.assertEqual(self.levels(), (50, 50))
+
+
 class HookAdapterTests(InProcess):
     def run_hook(self, mode, five, seven, payload=TOOL, agent="claude", env=None):
         e = dict(self.usage_env(five, seven), **(env or {}))
@@ -199,7 +263,8 @@ class CliInProcessTests(InProcess):
 
     def test_set(self):
         self.assertEqual(self.aug("set", "claude", "warn", "55.5")[0], 0)
-        self.assertEqual(core.load_config()["agents"]["claude"]["warn"], 55.5)
+        self.assertEqual(core.load_config()["agents"]["claude"]["warn_5h"], 55.5)
+        self.assertEqual(core.load_config()["agents"]["claude"]["warn_7d"], 55.5)
         self.assertEqual(self.aug("set", "claude", "enabled", "off")[0], 0)
         self.assertFalse(core.load_config()["agents"]["claude"]["enabled"])
         self.assertEqual(self.aug("set", "claude", "enabled", "maybe")[0], 2)
@@ -299,7 +364,8 @@ class InstallerEdgeTests(InProcess):
         self.assertTrue(ok, lines)
         self.assertIn("migrated thresholds from the legacy install", lines)
         self.assertEqual(core.load_config()["agents"]["claude"]["stop_5h"], 70)
-        self.assertEqual(core.load_config()["agents"]["claude"]["warn"], 60)
+        self.assertEqual(core.load_config()["agents"]["claude"]["warn_5h"], 60)
+        self.assertEqual(core.load_config()["agents"]["claude"]["warn_7d"], 60)
         self.assertFalse(os.path.exists(os.path.join(self.legacy, "cache.json")))
         self.assertTrue(os.path.exists(os.path.join(self.legacy, "config.json.migrated")))
         with open(os.path.join(self.legacy, "guard.py")) as f:

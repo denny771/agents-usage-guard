@@ -50,7 +50,8 @@ def cmd_status(args):
     for name, a in cfg["agents"].items():
         installed = bool(settings and [c for _, c in adapter.installed_commands(settings) if adapter.HOOK_MARK in c])
         print(f"\n{name}: {'enabled' if a['enabled'] else 'disabled'}, hooks {'installed' if installed else 'NOT installed'}")
-        print(f"  stop at 5h >= {a['stop_5h']:g}%, 7d >= {a['stop_7d']:g}%; warn at {a['warn']:g}%"
+        print(f"  stop at 5h >= {a['stop_5h']:g}%, 7d >= {a['stop_7d']:g}%; "
+              f"warn at 5h >= {a['warn_5h']:g}%, 7d >= {a['warn_7d']:g}%"
               + ("" if cfg["warnings"] else " (warnings off)"))
         u = provider.get_usage(cfg)
         if not u:
@@ -84,7 +85,8 @@ def cmd_off(args):
     return 0
 
 
-KEYS = {"5h": "stop_5h", "7d": "stop_7d", "warn": "warn", "enabled": "enabled"}
+KEYS = {"5h": "stop_5h", "7d": "stop_7d", "warn": "warn", "warn-5h": "warn_5h", "warn-7d": "warn_7d",
+        "enabled": "enabled"}
 
 
 def cmd_set(args):
@@ -104,10 +106,17 @@ def cmd_set(args):
             return 2
         value = int(value) if value == int(value) else value
     raw = _raw_config()
-    raw.setdefault("agents", {}).setdefault(args.agent, dict(core.DEFAULT_AGENT))[key] = value
+    agent = raw.setdefault("agents", {}).setdefault(args.agent, dict(core.DEFAULT_AGENT))
+    keys = (key,)
+    if key == "warn":      # both windows; the old key would be hidden by the per-window ones
+        agent.pop("warn", None)
+        keys = ("warn_5h", "warn_7d")
+    for k in keys:
+        agent[k] = value
     if not _save_config(raw):
         return 1
-    print(f"{args.agent}.{key} = {value}")
+    for k in keys:
+        print(f"{args.agent}.{k} = {value}")
     return 0
 
 

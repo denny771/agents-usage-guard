@@ -46,7 +46,8 @@ def ensure_config():
     note = "created default config"
     if isinstance(legacy, dict):
         a = cfg["agents"]["claude"]
-        for old, new in (("stop_five_hour_pct", "stop_5h"), ("stop_seven_day_pct", "stop_7d"), ("warn_pct", "warn")):
+        for old, new in (("stop_five_hour_pct", "stop_5h"), ("stop_seven_day_pct", "stop_7d"),
+                         ("warn_pct", "warn_5h"), ("warn_pct", "warn_7d")):
             if core._pct(legacy.get(old), None) is not None:
                 a[new] = legacy[old]
         note = "migrated thresholds from the legacy install"
