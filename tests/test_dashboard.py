@@ -201,13 +201,14 @@ class LifeTests(Base):
         server = self.start(IDLE_SECONDS=0.5)
         deadline = time.monotonic() + 5
         while self.thread.is_alive() and time.monotonic() < deadline:
+            conn = HTTPConnection("127.0.0.1", server.server_port, timeout=2)
             try:
-                conn = HTTPConnection("127.0.0.1", server.server_port, timeout=2)
                 conn.request("GET", "/api/status", headers={dashboard.TOKEN_HEADER: server.token})
                 conn.getresponse().read()
-                conn.close()
             except OSError:
                 break
+            finally:
+                conn.close()
             time.sleep(0.05)
         self.thread.join(5)
         self.assertFalse(self.thread.is_alive())
@@ -539,6 +540,16 @@ class ControlTests(Api):
             self.assertEqual(status, 200)
             self.assertEqual([w["warn"] for w in body["providers"][0]["windows"]], [40, 45])
             self.assertNotIn("warn", body["providers"][0]["limits"])
+
+    def test_polling_does_not_read_the_sources_every_time(self):
+        reading = provider.reading(12, time.time() + 3600, 3, time.time() + 3600, "test", time.time())
+        with mock.patch.object(provider, "candidates", return_value=[("test", reading)]) as candidates:
+            for _ in range(3):
+                self.assertEqual(self.claude()["windows"][0]["pct"], 12)
+            self.assertEqual(candidates.call_count, 1)
+            self.write(os.path.join(self.state, "cache.json"), {})    # a hook wrote the cache
+            self.claude()
+            self.assertEqual(candidates.call_count, 2)
 
     def test_status_leaves_the_hooks_usage_cache_alone(self):
         cache = os.path.join(self.state, "cache.json")

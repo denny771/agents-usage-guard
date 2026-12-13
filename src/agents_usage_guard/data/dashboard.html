@@ -107,7 +107,8 @@ async function api(path, body) {
   catch (e) { stopped("The dashboard is not running. Run `aug dashboard` again."); throw e; }
   const data = await reply.json();
   if (!reply.ok) {
-    if (reply.status === 401 || reply.status === 503) stopped(data.error + " Run `aug dashboard` again.");
+    if (reply.status === 401) stopped(data.error + " Run `aug dashboard` again.");
+    else if (reply.status === 503) stopped(data.error + " Turn it on with `aug dashboard on`, then run `aug dashboard`.");
     else say(data.error);
     throw new Error(data.error);
   }

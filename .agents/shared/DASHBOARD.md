@@ -29,7 +29,7 @@ Calm, beautiful and fast: one HTML file with inline CSS and a little vanilla JS,
 
 - Standard library `http.server` (threaded), bound to **127.0.0.1 only**, never `0.0.0.0`.
 - **Port selection:** preferred port `47615` (configurable as `dashboard.port`). Try to bind it; on `OSError` (in use) try the next port, then the next, until one binds, up to 100 attempts, never above 65535. Bind directly rather than checking first, so there is no race. Print the URL, write `{port, pid}` to `dashboard.json` in the state dir so the CLI and a second launch can find a running instance, and open the browser.
-- No background work: values are computed per request from the same provider code the hooks use (60 s cache). The page polls `/api/status` every 5 s only while visible.
+- No background work: values are computed on request from the same provider code the hooks use, and remembered in the dashboard's memory for `cache_seconds` (60 s) or until a hook writes its cache. The page polls `/api/status` every 5 s only while visible.
 - Stops itself after 15 idle minutes. Target: under 30 MB resident, near-zero idle CPU.
 
 ## Security requirements (release blockers)
@@ -54,9 +54,11 @@ A request has 10 seconds in total, however slowly it arrives. The page shows and
 
 On Windows the token file's owner-only protection is what the user profile folder gives it (`0600` has no effect there). Verified 2026-12-13, Windows 11, in a folder under `%TEMP%` only: access was SYSTEM, Administrators and the owner. Unverified for the real state folder.
 
-**Verified** 2026-12-13 on Windows 11, Python 3.14, by the tests: switch, refusal while off, stop when switched off, idle stop, code use and expiry, request checks. Measured there: 22.8 MB working set after 90 requests, no measurable idle CPU over 10 s. **Unverified:** macOS, Linux, Python 3.9.
+**Verified** 2026-12-13 on Windows 11, Python 3.14, by the tests: switch, refusal while off, stop when switched off, idle stop, code use and expiry, request checks. Measured there: about 23 MB working set after 90 requests and no measurable idle CPU over 10 s. With a synthetic 5 MB `~/.claude.json` the working set was 25 MB but peaked at 39 MB, above the 30 MB target, while the shared provider code parsed that file. Headless Edge followed the redirect file through to the status page. **Unverified:** macOS, Linux, Python 3.9.
 
 ## Per-provider extension
+
+A provider must accept `get_usage(cfg, store=False)` and then write no shared state; without that its card shows as blind.
 
 Each provider module returns its own descriptor (name, windows it supports, source health, settings it allows). The page renders cards from that descriptor, so adding a provider needs no page changes.
 

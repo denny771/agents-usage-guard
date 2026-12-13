@@ -132,6 +132,27 @@ def _verdict(cfg, name, installed, usage):
     return "protected", "Protected."
 
 
+_usage_memo = {}     # provider name -> (when, key, usage). A race only computes it twice.
+
+
+def _usage(provider, name, cfg):
+    """get_usage without writing the hooks' cache, remembered here for cache_seconds. Without this every
+    poll would read all the sources again whenever no agent has refreshed that cache lately."""
+    try:
+        written = os.stat(core.path("cache.json")).st_mtime_ns      # the hooks have something newer
+    except OSError:
+        written = None
+    key = (core.state_dir(), written, os.environ.get("CLAUDE_CODE_ORGANIZATION_UUID"),
+           os.environ.get(core.ENV_FAKE), os.environ.get(core.LEGACY_ENV_FAKE))
+    now = time.monotonic()
+    known = _usage_memo.get(name)
+    if known and known[1] == key and now - known[0] < cfg["cache_seconds"]:
+        return known[2]
+    usage = provider.get_usage(cfg, store=False)
+    _usage_memo[name] = (now, key, usage)
+    return usage
+
+
 def _limit_keys(agent):
     """The limits the hooks really use: one `warn`, or one per window if core has that."""
     return ("stop_5h", "stop_7d") + (("warn_5h", "warn_7d") if "warn_5h" in agent else ("warn",))
@@ -141,8 +162,7 @@ def _provider_status(cfg, name):
     agent = cfg["agents"][name]
     provider, adapter = _module("providers", name), _module("adapters", name)
     try:
-        # the cache belongs to the hooks: read it, never write it
-        usage = provider.get_usage(cfg, store=False) if provider else None
+        usage = _usage(provider, name, cfg) if provider else None
     except Exception:
         usage = None
     limits = {key: agent[key] for key in _limit_keys(agent)}
