@@ -551,5 +551,24 @@ class PackagingTests(Base):
         self.assertEqual((p.returncode, p.stdout.strip()), (0, "[]"), p.stderr)
 
 
+class CliWiringTests(Base):
+    def test_switch_and_open(self):
+        from agents_usage_guard import cli
+        env = {"AGENTS_USAGE_GUARD_HOME": self.state}
+        with mock.patch.dict(os.environ, env), contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertFalse(dashboard.is_enabled())
+            self.assertEqual(cli.main(["dashboard"]), 1)        # off: it refuses to start
+            self.assertEqual(cli.main(["dashboard", "on"]), 0)
+            self.assertTrue(dashboard.is_enabled())
+            with mock.patch.object(dashboard, "serve", return_value=0) as serve:
+                self.assertEqual(cli.main(["dashboard"]), 0)
+            serve.assert_called_once_with()
+            self.assertEqual(cli.main(["dashboard", "off"]), 0)
+            self.assertFalse(dashboard.is_enabled())
+            with mock.patch.object(dashboard, "set_enabled", return_value=False):
+                self.assertEqual(cli.main(["dashboard", "on"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

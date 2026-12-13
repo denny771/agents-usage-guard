@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New: a local dashboard (`aug dashboard on`, then `aug dashboard`) for limits and warnings. It is off by default, listens only on your own computer, and stops after 15 idle minutes. Re-run `python install.py` to get it.
 - New: `aug warnings off` turns the usage warnings off for every provider while the hard stop keeps working. Re-run `python install.py` to get it. In a project with the cloud budget, run `aug cloud install` again and commit.
 - New, Claude desktop app: the guard reads live usage from the app's own usage tool, saved by a new `PostToolUse` hook, and asks Claude to refresh it when it is more than 10 minutes old. Re-run `python install.py` to get it.
 - Fix: the secret scan reads file names that are not valid UTF-8, `cloud install` replaces its script instead of writing into an existing file, and two subagent ids can no longer be mistaken for each other.
