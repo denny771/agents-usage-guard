@@ -186,7 +186,7 @@ class DesktopToolTests(InProcess):
         self.assertIn(adapter.USAGE_TOOL, note)
         self.assertNotIn("Conserve quota", note)
 
-(self):
+    def test_install_adds_the_posttool_hook(self):
         settings = {}
         adapter.add_hooks(settings, "python", "/x/aug.py")
         group = settings["hooks"]["PostToolUse"][0]
