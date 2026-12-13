@@ -60,6 +60,7 @@ Nothing in this section is done. "Open pull request" means it is written but not
 - `aug setup` ([#10](https://github.com/denny771/agents-usage-guard/issues/10)).
 - Codex hooks and wiring the Codex reader into the guard ([#9](https://github.com/denny771/agents-usage-guard/issues/9)).
 - Local and global scopes ([#15](https://github.com/denny771/agents-usage-guard/issues/15)).
+- Lightweight desktop app instead of the local server ([#46](https://github.com/denny771/agents-usage-guard/issues/46)): ticket only, not to be built until the owner says so.
 - Research into a third agent ([#14](https://github.com/denny771/agents-usage-guard/issues/14)).
 - Dashboard "pause for N minutes" (can build on the timed override).
 - Hook under 150 ms in all conditions ([#6](https://github.com/denny771/agents-usage-guard/issues/6)): medians of 130 to 170 ms depending on machine load.
