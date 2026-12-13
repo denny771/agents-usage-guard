@@ -126,7 +126,7 @@ class WarnWindowTests(InProcess):
         self.assertIn("claude.warn_5h = 55", out)
         self.assertIn("claude.warn_7d = 55", out)
         self.assertEqual(self.levels(), (55, 55))
-        self.assertNotIn("warn", self.read(core.path("config.json"))["agents"]["claude"])
+        self.assertEqual(self.read(core.path("config.json"))["agents"]["claude"]["warn"], 55)
         self.assertEqual(self.aug("set", "claude", "warn-5h", "101")[0], 2)
         self.assertEqual(self.levels(), (55, 55))
 
@@ -138,6 +138,19 @@ class WarnWindowTests(InProcess):
         self.write(os.path.join(self.legacy, "config.json"), {"warn_pct": 50})
         installer.ensure_config()
         self.assertEqual(self.levels(), (50, 50))
+
+
+class WeeklyWarnTests(InProcess):
+    def test_first_set_and_weekly_only_warning(self):
+        self.assertEqual(self.aug("set", "claude", "warn-7d", "40")[0], 0)      # no config file yet
+        out = self.call(hooks.run_hook, "claude", "prompt", stdin="{}", env=self.usage_env(1, 45))[1]
+        self.assertIn("Conserve quota", out)
+
+    def test_reinstall_keeps_an_old_warn_setting(self):
+        self.config({"agents": {"claude": {"warn": 45}}})
+        installer.ensure_config()
+        a = core.load_config()["agents"]["claude"]
+        self.assertEqual((a["warn_5h"], a["warn_7d"]), (45, 45))
 
 
 class HookAdapterTests(InProcess):

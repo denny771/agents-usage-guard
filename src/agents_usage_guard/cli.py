@@ -108,9 +108,8 @@ def cmd_set(args):
     raw = _raw_config()
     agent = raw.setdefault("agents", {}).setdefault(args.agent, dict(core.DEFAULT_AGENT))
     keys = (key,)
-    if key == "warn":      # both windows; the old key would be hidden by the per-window ones
-        agent.pop("warn", None)
-        keys = ("warn_5h", "warn_7d")
+    if key == "warn":      # both windows; the old key is kept current for an older installed copy
+        keys = ("warn", "warn_5h", "warn_7d")
     for k in keys:
         agent[k] = value
     if not _save_config(raw):
