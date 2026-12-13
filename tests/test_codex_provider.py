@@ -76,12 +76,85 @@ class CodexTests(Base):
                       event(window(99, 300), limit_id="codex_other", age=5)])
         self.assertEqual(self.pcts(), (25.0, None))
 
-    def test_newest_reading_wins_within_and_across_files(self):
+    def test_the_newest_line_across_files_is_the_whole_answer(self):
         now = time.time()
         self.rollout([event(window(90, 300), window(50, 10080), age=300)], "rollout-old.jsonl", mtime=now)
         self.rollout([event(window(5, 300), None, age=30)], "rollout-new.jsonl", day="2026/12/12",
                      mtime=now - 20)
-        self.assertEqual(self.pcts(), (5.0, 50.0))
+        self.assertEqual(self.pcts(), (5.0, None))
+
+    def test_a_newer_line_without_known_windows_means_unknown(self):
+        old = event(window(90, 300), window(95, 10080), age=300)
+        spend = event(None, None, age=30, individual_limit={"used": "1", "limit": "2"})
+        for newer in (spend, event(age=30), event("x", [1], age=30), event(window("9", 300), age=30),
+                      event(window(5, 299), age=30)):
+            self.rollout([old, newer])
+            self.assertIsNone(codex.get_usage(), newer)
+
+    def test_reset_later_than_the_window_allows_drops_only_that_window(self):
+        for reset in (9e10, 1e300, int(time.time()) + 5 * 3600 + 900):
+            bad = dict(window(99, 300), resets_at=reset)
+            self.rollout([event(bad, window(12, 10080))])
+            self.assertEqual(self.pcts(), (None, 12.0), reset)
+        self.rollout([event(window(99, 300), window(12, 10080, 7 * 86400 + 900))])
+        self.assertEqual(self.pcts(), (99.0, None))
+        self.rollout([event(window(99, 300, 5 * 3600), window(12, 10080, 7 * 86400))])
+        self.assertEqual(self.pcts(), (99.0, 12.0))
+
+    def test_impossible_line_time_falls_back_to_the_file_time(self):
+        now = time.time()
+        for stamp in ("2999-01-01T00:00:00Z", float("inf"), float("nan"), -5, 10 ** 400, "soon"):
+            line = event(window(60, 300))
+            line["timestamp"] = stamp
+            self.rollout([line], mtime=now - 100)
+            u = codex.get_usage()
+            self.assertAlmostEqual(u["observed_at"], now - 100, delta=2, msg=repr(stamp))
+        # A file time in the future is capped, and so is a line time just ahead of this clock.
+        self.rollout([line], mtime=now + 10 ** 6)
+        self.assertLessEqual(codex.get_usage()["observed_at"], time.time())
+        self.rollout([event(window(60, 300, None), age=-60)])
+        self.assertEqual(self.pcts(), (60.0, None))
+
+    def test_file_time_comes_from_the_file_not_the_listing(self):
+        path = self.rollout([event(window(5, 300))])
+        with mock.patch.object(codex.os, "stat", wraps=os.stat) as spy:
+            codex.newest_files()
+        self.assertIn(mock.call(path), spy.call_args_list)
+
+    def test_a_vanishing_entry_does_not_hide_the_others(self):
+        gone = self.rollout([b"{}"], "rollout-gone.jsonl")
+        self.rollout([event(window(5, 300))], "rollout-kept.jsonl")
+        os.makedirs(os.path.join(self.codex_home, "sessions", "2025"))
+        real_stat, real_lstat = os.stat, os.lstat
+
+        def stat(path, *args, **kwargs):
+            if path == gone:
+                raise FileNotFoundError(path)
+            return real_stat(path, *args, **kwargs)
+
+        def lstat(path, *args, **kwargs):
+            if str(path).endswith("2025"):
+                raise FileNotFoundError(path)
+            return real_lstat(path, *args, **kwargs)
+
+        with mock.patch.object(codex.os, "stat", stat), mock.patch.object(codex.os, "lstat", lstat):
+            self.assertEqual(self.pcts(), (5.0, None))
+
+    def test_linked_folders_are_not_followed(self):
+        outside = os.path.join(self.home, "elsewhere")
+        os.makedirs(outside)
+        with open(os.path.join(outside, "rollout-x.jsonl"), "w", encoding="utf-8") as f:
+            f.write(json.dumps(event(window(80, 300))) + "\n")
+        month = os.path.join(self.codex_home, "sessions", "2026", "12")
+        os.makedirs(month)
+        link = os.path.join(month, "13")
+        if os.name == "nt":
+            import _winapi
+            _winapi.CreateJunction(outside, link)
+        else:
+            os.symlink(outside, link)
+        self.assertTrue(os.path.isfile(os.path.join(link, "rollout-x.jsonl")))
+        self.assertIsNone(codex.get_usage())
 
     def test_a_newer_reading_that_expired_hides_an_older_one(self):
         self.rollout([event(window(90, 300), age=300), event(window(95, 300, -5), age=30)])
@@ -118,22 +191,21 @@ class CodexTests(Base):
         self.assertFalse(os.path.exists(self.state), "nothing may be stored")
 
     def test_unknown_shapes_never_raise(self):
-        good = event(window(1, 300))
-        bad = [b'{"rate_limits" "token_count"', b'\xff "rate_limits" "token_count"',
-               b'["rate_limits","token_count"]', b"[" * 30000 + b'"rate_limits""token_count"',
-               dict(good, payload="token_count rate_limits", rate_limits=1, token_count=1),
-               event(), event("x", [1]), event(window("9", 300)), event(window(True, 300)),
-               event(window(-1, 300)), event(window(float("nan"), 300)), event(window(10 ** 400, 300)),
-               event(window(5, "300")), event(window(5, [300])),
-               event(dict(window(5, 300), resets_at="soon")), event(dict(window(5, 300), resets_at=1e300)),
-               {"type": "event_msg", "payload": {"type": "token_count", "rate_limits": None}},
-               {"type": "event_msg", "payload": {"type": "token_count", "rate_limits": [1]}},
-               event(None, None, individual_limit={"used": "1", "limit": "2"})]
-        for line in bad:
+        not_account_lines = [
+            b'{"rate_limits" "token_count"', b'\xff "rate_limits" "token_count"',
+            b'["rate_limits","token_count"]', b"[" * 30000 + b'"rate_limits""token_count"',
+            dict(event(), payload="token_count rate_limits", rate_limits=1, token_count=1),
+            {"type": "event_msg", "payload": {"type": "token_count", "rate_limits": None}},
+            {"type": "event_msg", "payload": {"type": "token_count", "rate_limits": [1]}}]
+        unusable = [
+            event(window(True, 300)), event(window(-1, 300)), event(window(float("nan"), 300)),
+            event(window(10 ** 400, 300)), event(window(5, "300")), event(window(5, [300])),
+            event(dict(window(5, 300), resets_at="soon"))]
+        for line in not_account_lines + unusable:
             self.rollout([line])
             self.assertIsNone(codex.get_usage(), line)
-        self.rollout([good] + bad)
-        self.assertEqual(self.pcts(), (1.0, None))
+        self.rollout([event(window(1, 300))] + not_account_lines)
+        self.assertEqual(self.pcts(), (1.0, None))  # skipped, so the line before them still counts
 
     def test_only_the_tail_is_read(self):
         filler = {"type": "response_item", "payload": "x" * 1000}
