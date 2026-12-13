@@ -1,12 +1,12 @@
 # Dashboard spec (v0.3)
 
-A small local control panel started by `aug dashboard`. The server, page and tests exist (`dashboard.py`, `data/dashboard.html`, `tests/test_dashboard.py`); the CLI command is not wired yet. It is optional: everything it does is also available from the CLI, and the hooks never depend on it.
+A small local control panel started by `aug dashboard`. The server, page and tests exist (`dashboard.py`, `data/dashboard.html`, `tests/test_dashboard.py`). `aug dashboard on|off` sets the switch; `aug dashboard` opens it. It is optional: everything it does is also available from the CLI, and the hooks never depend on it.
 
 ## On/off switch (owner requirement: it must not load laptops)
 
 - **OFF by default.** Top-level config key `dashboard_enabled`; only a literal `true` turns it on.
 - The server refuses to start while off. A running server checks every 2 s and on every request, and stops when switched off.
-- No autostart, no worker threads, stops after 15 idle minutes. The page's status polls do not count as use, so an open tab does not keep it running.
+- No autostart, no background threads (each request is handled in its own short thread), stops after 15 idle minutes. The page's status polls do not count as use, so an open tab does not keep it running.
 - API for the CLI: `dashboard.set_enabled(bool) -> bool`, `dashboard.is_enabled() -> bool`, `dashboard.serve(open_browser=True) -> exit code`.
 
 ## What it shows and controls
@@ -44,7 +44,13 @@ Calm, beautiful and fast: one HTML file with inline CSS and a little vanilla JS,
 
 ## How the page gets the token
 
-`aug dashboard` opens `http://127.0.0.1:PORT/#c=CODE`. A browser never sends the part after `#`, so the code reaches only the page's script, which removes it from the address bar and POSTs it to `/api/session` for the token. The code works once and expires after 2 minutes. `/api/session` is the only API call without the token header; Host, Origin, JSON and size checks still apply. The token is kept in `sessionStorage`. It is not put in the served page, because anyone who can GET `/` (including other users of the machine) would then have it. A second `aug dashboard` asks the running server for a new code.
+The page is opened at `http://127.0.0.1:PORT/#c=CODE`. A browser never sends the part after `#`, so the code reaches only the page's script, which removes it from the address bar and POSTs it to `/api/session` for the token. The code works once and expires after 2 minutes. Host, Origin, JSON and size checks apply to that call; it has no token header. The token is kept in `sessionStorage`. It is not put in the served page, because anyone who can GET `/` (including other users of the machine) would then have it.
+
+That URL is never given to the browser on its command line, which other users can read. `aug dashboard` writes `dashboard_open.html` (owner-only, in the state dir) that redirects to it, opens that file, and the server deletes it once the code is used. The URL is also printed in the terminal. The redirect arrives as a cross-site navigation, so a top-level navigation to `/` (and nothing else) is accepted from anywhere. Unverified: a sandboxed browser (for example a Snap package) may be unable to read a file in a hidden folder; use the printed URL then.
+
+A second `aug dashboard` asks the running server for a new code at `/api/launch`. It never sends the token to whatever listens on the saved port: both sides prove they know it with an HMAC over a fresh nonce and the port.
+
+A request has 10 seconds in total, however slowly it arrives. The page shows and edits only the limits the hooks use (one `warn` level until `core` has one per window), and reads the hooks' usage cache without writing it.
 
 On Windows the token file's owner-only protection is what the user profile folder gives it (`0600` has no effect there). Verified 2026-12-13, Windows 11, in a folder under `%TEMP%` only: access was SYSTEM, Administrators and the owner. Unverified for the real state folder.
 

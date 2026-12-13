@@ -3,26 +3,29 @@
 It only runs while someone uses it: no autostart, no worker threads, one loop that wakes once a second,
 stops after IDLE_SECONDS without use (status polls do not count), and stops soon after it is switched off.
 
-How the page gets the API token: the token is never part of the page or of any URL sent to the server.
-The browser is opened at http://127.0.0.1:PORT/#c=CODE. A browser does not send the part after `#`, so
-CODE (random, single use, short-lived) reaches only the page's script, which removes it from the address
-bar and trades it for the token with a JSON POST to /api/session. Serving the token inside the page would
-hand it to anyone who can GET /, including other users of this machine.
+How the page gets the API token: the token is never part of the page or of a URL sent to the server.
+The page is opened at http://127.0.0.1:PORT/#c=CODE. A browser does not send the part after `#`, so CODE
+(random, single use, short-lived) reaches only the page's script, which removes it from the address bar and
+trades it for the token at /api/session. A command line can be read by other users of this machine, so the
+browser is not given that URL: it is given an owner-only file in the state folder that redirects to it.
 
 Known limit: software running as the same user can read the token file and call the API.
 """
 import hmac
 import importlib
+import io
 import json
 import os
+import re
 import secrets
 import socket
 import sys
 import threading
 import time
 import webbrowser
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from socketserver import TCPServer
 
 from . import __version__, core, installer
@@ -32,14 +35,14 @@ DEFAULT_PORT = 47615
 PORT_ATTEMPTS = 100
 IDLE_SECONDS = 15 * 60
 CHECK_SECONDS = 2          # how often the running server looks at the switch and the idle time
-REQUEST_TIMEOUT = 10
+REQUEST_TIMEOUT = 10       # for a whole request, however slowly it arrives
 MAX_BODY = 4096
 MAX_CONNECTIONS = 16
 CODE_SECONDS = 120
 CONFIRM_SECONDS = 120
 TOKEN_HEADER = "X-AUG-Token"
 
-LIMIT_KEYS = ("stop_5h", "stop_7d", "warn_5h", "warn_7d")
+URL_SAFE = re.compile(r"[A-Za-z0-9_-]+")
 WINDOWS = (("5-hour", "five_hour_pct", "five_hour_resets_at", "5h"),
            ("weekly", "seven_day_pct", "seven_day_resets_at", "7d"))
 
@@ -129,19 +132,20 @@ def _verdict(cfg, name, installed, usage):
     return "protected", "Protected."
 
 
-def _provider_status(cfg, raw, name):
+def _limit_keys(agent):
+    """The limits the hooks really use: one `warn`, or one per window if core has that."""
+    return ("stop_5h", "stop_7d") + (("warn_5h", "warn_7d") if "warn_5h" in agent else ("warn",))
+
+
+def _provider_status(cfg, name):
     agent = cfg["agents"][name]
     provider, adapter = _module("providers", name), _module("adapters", name)
     try:
-        usage = provider.get_usage(cfg) if provider else None
+        # the cache belongs to the hooks: read it, never write it
+        usage = provider.get_usage(cfg, store=False) if provider else None
     except Exception:
         usage = None
-    raw_agents = raw.get("agents") if isinstance(raw.get("agents"), dict) else {}
-    own = raw_agents.get(name) if isinstance(raw_agents.get(name), dict) else {}
-    limits = {"stop_5h": agent["stop_5h"], "stop_7d": agent["stop_7d"]}
-    for key in ("warn_5h", "warn_7d"):
-        # per-window key, then the old single `warn`, then 60
-        limits[key] = core._pct(own.get(key), agent.get(key, agent.get("warn", 60)))
+    limits = {key: agent[key] for key in _limit_keys(agent)}
     try:
         installed = _hooks_installed(adapter)
     except Exception:
@@ -151,21 +155,18 @@ def _provider_status(cfg, raw, name):
     for label, key, reset, short in WINDOWS:
         windows.append({"label": label, "pct": usage.get(key) if usage else None,
                         "resets_at": usage.get(reset) if usage else None,
-                        "stop": limits["stop_" + short], "warn": limits["warn_" + short]})
+                        "stop": limits["stop_" + short],
+                        "warn": limits.get("warn_" + short, limits.get("warn")) if cfg["warnings"] else None})
     observed = usage.get("observed_at") if usage else None
     return {"name": name, "enabled": agent["enabled"], "installed": installed, "state": state,
             "verdict": sentence, "windows": windows, "limits": limits,
             "source": usage.get("source") if usage else None,
             "age_seconds": max(0, int(time.time() - observed)) if observed else None,
-            # False while the hooks still use the single `warn` level
-            "warn_per_window": "warn_5h" in agent,
             "can_uninstall": adapter is not None and hasattr(installer, "uninstall_" + name)}
 
 
 def status():
     cfg = core.load_config()
-    raw = core.read_json(_config_file())
-    raw = raw if isinstance(raw, dict) else {}
     reason = core.override_reason()
     return {"version": __version__,
             "guard": {"on": not reason and cfg["enabled"],
@@ -173,7 +174,7 @@ def status():
                       # an environment variable cannot be cleared from here
                       "locked": any(os.environ.get(v) == "1" for v in (core.ENV_OFF, core.LEGACY_ENV_OFF))},
             "warnings": cfg["warnings"],
-            "providers": [_provider_status(cfg, raw, n) for n in core.AGENTS]}
+            "providers": [_provider_status(cfg, n) for n in core.AGENTS]}
 
 
 def health():
@@ -270,7 +271,8 @@ def update_config(body):
         for name, values in body["agents"].items():
             if name not in core.AGENTS:
                 raise ApiError(400, "Unknown provider.")
-            if not isinstance(values, dict) or set(values) - {"enabled", *LIMIT_KEYS}:
+            used = _limit_keys(core.load_config()["agents"][name])
+            if not isinstance(values, dict) or set(values) - {"enabled", *used}:
                 raise ApiError(400, "Unknown provider setting.")
             changes[name] = {k: _flag(k, v) if k == "enabled" else _number(k, v) for k, v in values.items()}
     warnings = _flag("warnings", body["warnings"]) if "warnings" in body else None
@@ -399,12 +401,32 @@ class Server(ThreadingHTTPServer):
         return f"http://{HOST}:{self.server_port}/#c={self.new_code()}"
 
 
+class _DeadlineReader(io.RawIOBase):
+    """Reads from a socket until one deadline for the whole request. A socket timeout alone starts
+    again with every byte, so a slow sender could hold a connection for ever."""
+
+    def __init__(self, sock, seconds):
+        self.sock, self.end = sock, time.monotonic() + seconds
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        left = self.end - time.monotonic()
+        if left <= 0:
+            raise socket.timeout("the request took too long")
+        self.sock.settimeout(left)
+        return self.sock.recv_into(buffer)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version, sys_version = "aug", ""
 
     def setup(self):
         self.timeout = self.server.request_timeout
         super().setup()
+        self.rfile.close()
+        self.rfile = io.BufferedReader(_DeadlineReader(self.connection, self.timeout))
 
     def log_message(self, fmt, *args):
         pass
@@ -436,8 +458,9 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.flush()
             self.connection.shutdown(socket.SHUT_WR)
             self.connection.settimeout(0.2)
+            end = time.monotonic() + 1
             for _ in range(64):
-                if not self.connection.recv(4096):
+                if time.monotonic() > end or not self.connection.recv(4096):
                     break
         except OSError:
             pass
@@ -452,7 +475,12 @@ class Handler(BaseHTTPRequestHandler):
         for origin in self.headers.get_all("Origin") or []:
             if origin not in ["http://" + n for n in names]:
                 raise ApiError(403, "Foreign origin.")
-        if self.headers.get("Sec-Fetch-Site") not in (None, "none", "same-origin"):
+        # The redirect file makes the browser say "cross-site". Only opening the page itself in a whole
+        # window is let through: it holds no secret and does nothing without a code.
+        opening = (self.command == "GET" and self.path == "/"
+                   and self.headers.get("Sec-Fetch-Mode") == "navigate"
+                   and self.headers.get("Sec-Fetch-Dest") == "document")
+        if not opening and self.headers.get("Sec-Fetch-Site") not in (None, "none", "same-origin"):
             raise ApiError(403, "Cross-site request.")
 
     def _check_token(self):
@@ -506,7 +534,8 @@ class Handler(BaseHTTPRequestHandler):
             wanted, keys, action = route
             if method != wanted:
                 raise ApiError(405, "Method not allowed.")
-            if self.path != "/api/session":   # that one is proven by the launch code instead
+            # these two are proven otherwise: by the launch code, and by knowing the token
+            if self.path not in ("/api/session", "/api/launch"):
                 self._check_token()
             body = {}
             if method == "POST":
@@ -536,7 +565,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def _api_session(server, body):
     if not server.use_code(body["code"]):
-        raise ApiError(401, "This link was already used or is too old. Run `aug dashboard` again.")
+        raise ApiError(401, "This link was already used or is too old.")
+    _remove(_redirect_file())
     server.last_used = time.monotonic()
     return {"token": server.token}
 
@@ -569,12 +599,30 @@ def _api_uninstall(server, body):
     return {"lines": uninstall(body["agent"], body["purge"])}
 
 
+def _proof(token, *parts):
+    """Shows knowledge of the token without sending it."""
+    return hmac.new(token.encode(), "|".join(map(str, parts)).encode(), "sha256").hexdigest()
+
+
+def _api_launch(server, body):
+    """A new launch code for a second `aug dashboard`. Both sides prove they know the token."""
+    nonce, sent = body["nonce"], body["proof"]
+    port = server.server_port
+    if (not isinstance(nonce, str) or not URL_SAFE.fullmatch(nonce) or not isinstance(sent, str)
+            or not hmac.compare_digest(_proof(server.token, "ask", port, nonce).encode(),
+                                       sent.encode("utf-8", "replace"))):
+        raise ApiError(401, "Wrong proof.")
+    server.last_used = time.monotonic()
+    code = server.new_code()
+    return {"code": code, "proof": _proof(server.token, "reply", port, nonce, code)}
+
+
 # path -> (method, exact body fields or None, action)
 ROUTES = {
     "/api/status": ("GET", None, lambda server, body: status()),
     "/api/health": ("GET", None, lambda server, body: health()),
     "/api/session": ("POST", ("code",), _api_session),
-    "/api/launch": ("POST", (), lambda server, body: {"code": server.new_code()}),
+    "/api/launch": ("POST", ("nonce", "proof"), _api_launch),
     "/api/guard": ("POST", ("on",), _api_guard),
     "/api/config": ("POST", None, _api_config),
     "/api/uninstall/preview": ("POST", ("agent", "purge"), _api_preview),
@@ -591,6 +639,17 @@ def _token_file():
 
 def _info_file():
     return core.path("dashboard.json")
+
+
+def _redirect_file():
+    return core.path("dashboard_open.html")
+
+
+def _remove(p):
+    try:
+        os.remove(p)
+    except OSError:
+        pass
 
 
 def _preferred_port():
@@ -613,22 +672,21 @@ def _bind():
     raise error
 
 
-def _write_token(token):
-    p = _token_file()
+def _write_private(p, text):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     if os.path.exists(p):
         os.remove(p)                        # an old file would keep its old permissions
     # 0600 on macOS and Linux. Windows ignores it: the file inherits the user profile's permissions.
     fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as f:
-        f.write(token)
+        f.write(text)
 
 
 def create_server():
     """Bind, then publish the port and token for a later launch. Raises OSError."""
     server = _bind()
     try:
-        _write_token(server.token)
+        _write_private(_token_file(), server.token)
         core.write_json_atomic(_info_file(), {"port": server.server_port, "pid": os.getpid()})
     except BaseException:
         server.server_close()
@@ -655,49 +713,82 @@ def run(server):
 
 
 def _remove_own_files(server):
-    """Remove the token and port files, unless a newer instance has replaced them."""
+    """Remove the token, port and redirect files, unless a newer instance has replaced them."""
     try:
         with open(_token_file(), encoding="ascii") as f:
             if f.read() != server.token:
                 return
-        os.remove(_token_file())
-        os.remove(_info_file())
     except OSError:
-        pass
+        return
+    for p in (_redirect_file(), _info_file(), _token_file()):
+        _remove(p)
+
+
+def _ask_for_code(port, token):
+    """A launch code from the dashboard on this port, or None if it cannot prove it knows the token."""
+    nonce = secrets.token_urlsafe(24)
+    conn = HTTPConnection(HOST, port, timeout=2)
+    try:
+        try:
+            conn.connect()
+        except OSError:
+            return None                     # nothing is listening
+        conn.request("POST", "/api/launch", headers={"Content-Type": "application/json"},
+                     body=json.dumps({"nonce": nonce, "proof": _proof(token, "ask", port, nonce)}))
+        reply = conn.getresponse()
+        if reply.status != 200:
+            return None
+        data = json.loads(reply.read(MAX_BODY))
+        code, proof = data["code"], data["proof"]
+    finally:
+        conn.close()
+    if not (isinstance(code, str) and URL_SAFE.fullmatch(code) and isinstance(proof, str)):
+        return None
+    expected = _proof(token, "reply", port, nonce, code)
+    return code if hmac.compare_digest(expected.encode(), proof.encode("utf-8", "replace")) else None
 
 
 def _running_url():
     """A fresh link to a dashboard that is already running, or None.
 
-    Never test the saved pid with os.kill: on Windows that ends the process."""
+    Whatever listens on the saved port is not trusted and never gets the token. Never test the saved
+    pid with os.kill: on Windows that ends the process."""
     info = core.read_json(_info_file())
     port = info.get("port") if isinstance(info, dict) else None
-    if not isinstance(port, int) or not 1 <= port <= 65535:
+    if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
         return None
     try:
         with open(_token_file(), encoding="ascii") as f:
             token = f.read()
-        conn = HTTPConnection(HOST, port, timeout=2)
-        try:
-            conn.request("POST", "/api/launch", body="{}",
-                         headers={"Content-Type": "application/json", TOKEN_HEADER: token})
-            reply = conn.getresponse()
-            code = json.loads(reply.read(MAX_BODY))["code"] if reply.status == 200 else None
-        finally:
-            conn.close()
     except Exception:
         return None
-    return f"http://{HOST}:{port}/#c={code}" if isinstance(code, str) and code.isascii() else None
+    end = time.monotonic() + REQUEST_TIMEOUT + 1
+    while True:
+        try:
+            code = _ask_for_code(port, token)
+            return f"http://{HOST}:{port}/#c={code}" if code else None
+        except (ConnectionError, socket.timeout, HTTPException):
+            # it may be a running server with every connection taken; those end at the deadline
+            if time.monotonic() > end:
+                return None
+            time.sleep(0.5)
+        except Exception:
+            return None
 
 
 def _show(url, open_browser):
     # The link works once and for a short time, so it is safe to print.
     print(f"Dashboard: {url}", flush=True)
-    if open_browser:
-        try:
-            webbrowser.open(url)
-        except Exception:
-            print("Could not open a browser. Open the link above yourself.")
+    if not open_browser:
+        return
+    try:
+        # never the link itself: it would be on the browser's command line
+        page = _redirect_file()
+        _write_private(page, '<!DOCTYPE html><meta charset="utf-8"><title>Usage guard</title>'
+                             f'<script>location.replace("{url}")</script>')
+        webbrowser.open(Path(page).resolve().as_uri())
+    except Exception:
+        print("Could not open a browser. Open the link above yourself.")
 
 
 def serve(open_browser=True):

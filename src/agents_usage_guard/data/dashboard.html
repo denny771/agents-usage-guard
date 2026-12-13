@@ -77,6 +77,7 @@ li{overflow-wrap:anywhere}
 "use strict";
 const $ = id => document.getElementById(id);
 const cards = {};
+const LABELS = {stop_5h: "Stop, 5-hour %", stop_7d: "Stop, weekly %", warn: "Warn %", warn_5h: "Warn, 5-hour %", warn_7d: "Warn, weekly %"};
 let token = "", timer = 0, pending = null, guardOn = true, gone = false;
 
 function el(tag, text, cls) {
@@ -134,7 +135,8 @@ function makeCard(p) {
   enabledLabel.append(enabled, "Guard " + p.name);
   form.append(enabledLabel);
   const row = el("div", undefined, "row");
-  for (const [key, text] of [["stop_5h", "Stop, 5-hour %"], ["stop_7d", "Stop, weekly %"], ["warn_5h", "Warn, 5-hour %"], ["warn_7d", "Warn, weekly %"]]) {
+  // only the limits the server sends: the ones the hooks use
+  for (const [key, text] of Object.entries(LABELS).filter(([key]) => key in p.limits)) {
     const input = el("input");
     input.type = "number"; input.min = 1; input.max = 100; input.step = "any"; input.required = true;
     input.oninput = () => { input.dataset.edited = "1"; };
@@ -145,8 +147,7 @@ function makeCard(p) {
   }
   const button = el("button", "Save limits");
   row.append(button);
-  const note = el("div", "This version of the guard uses one warn level for both windows: the separate warn values are saved but not used yet.", "dim");
-  form.append(row, note);
+  form.append(row);
   form.onsubmit = event => {
     event.preventDefault();
     const values = {};
@@ -165,7 +166,7 @@ function makeCard(p) {
   uninstall.disabled = !p.can_uninstall;
   uninstall.onclick = () => preview(p.name);
   $("uninstallButtons").prepend(uninstall);
-  return {view, enabled, inputs, note};
+  return {view, enabled, inputs};
 }
 
 function show(s) {
@@ -186,17 +187,18 @@ function show(s) {
         continue;
       }
       const reset = w.resets_at ? ", resets " + new Date(w.resets_at).toLocaleString() : "";
-      const text = w.label + ": " + w.pct + "% (warn " + w.warn + "%, stop " + w.stop + "%)" + reset;
+      const warn = w.warn === null ? "" : "warn " + w.warn + "%, ";
+      const text = w.label + ": " + w.pct + "% (" + warn + "stop " + w.stop + "%)" + reset;
       const bar = el("div", undefined, "bar");
       const fill = el("span", undefined, "fill");
       fill.style.width = Math.min(100, w.pct) + "%";
       bar.setAttribute("role", "img");
       bar.setAttribute("aria-label", text);
-      bar.append(fill, mark(w.warn, "warnmark", "warn"), mark(w.stop, "stopmark", "stop"));
+      bar.append(fill, mark(w.stop, "stopmark", "stop"));
+      if (w.warn !== null) bar.append(mark(w.warn, "warnmark", "warn"));
       c.view.append(el("div", text), bar);
     }
     c.enabled.checked = p.enabled;
-    c.note.hidden = p.warn_per_window;
     for (const key in c.inputs) {
       const input = c.inputs[key];
       if (!input.dataset.edited && document.activeElement !== input) input.value = p.limits[key];

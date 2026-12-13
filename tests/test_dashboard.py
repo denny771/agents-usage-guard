@@ -13,8 +13,10 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,8 +25,12 @@ AUG = os.path.join(SRC, "aug.py")
 sys.path.insert(0, SRC)
 
 from agents_usage_guard import core, dashboard, installer  # noqa: E402
+from agents_usage_guard.providers import claude as provider  # noqa: E402
 
 PAGE = os.path.join(SRC, "agents_usage_guard", "data", "dashboard.html")
+# True once core has one warn level per window; the dashboard follows whichever the hooks use
+PER_WINDOW = "warn_5h" in core.DEFAULT_AGENT
+WARN_5H = "warn_5h" if PER_WINDOW else "warn"
 
 
 def free_port():
@@ -238,16 +244,96 @@ class LifeTests(Base):
         mode = os.stat(os.path.join(self.state, "dashboard_token")).st_mode
         self.assertEqual(stat.S_IMODE(mode), 0o600)
 
-    def test_serve_opens_a_fragment_link_and_stops_when_idle(self):
+    def test_the_launch_code_is_never_on_the_browser_command_line(self):
         self.enable()
+        seen = []
+
+        def browser(url):
+            path = urllib.request.url2pathname(url[len("file:"):])
+            with open(path, encoding="ascii") as f:
+                seen.append((url, f.read(), stat.S_IMODE(os.stat(path).st_mode)))
+
+        self.browser.side_effect = browser
         out = io.StringIO()
         with mock.patch.object(dashboard, "IDLE_SECONDS", 0.2), mock.patch.object(dashboard, "CHECK_SECONDS", 0.05), \
                 contextlib.redirect_stdout(out):
             self.assertEqual(dashboard.serve(), 0)
-        url = self.browser.call_args[0][0]
-        self.assertRegex(url, rf"^http://127\.0\.0\.1:{self.port}/#c=[\w-]{{20,}}$")
-        self.assertNotIn("?", url)
-        self.assertIn(url, out.getvalue())
+        url, page, mode = seen[0]
+        self.assertTrue(url.startswith("file:"), url)
+        self.assertTrue(url.endswith("/dashboard_open.html"), url)
+        self.assertNotIn("#", url)
+        link = out.getvalue().split("Dashboard: ")[1].split()[0]
+        self.assertRegex(link, rf"^http://127\.0\.0\.1:{self.port}/#c=[\w-]{{20,}}$")
+        self.assertIn(f'location.replace("{link}")', page)
+        self.assertNotIn(link.split("#c=")[1], url)
+        if os.name != "nt":
+            self.assertEqual(mode, 0o600)
+        self.assertFalse(os.path.exists(os.path.join(self.state, "dashboard_open.html")))
+
+    def test_other_listener_on_a_stale_port_gets_no_token_and_is_not_believed(self):
+        seen = []
+
+        class Squatter(BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen.append(str(self.headers) + self.rfile.read(int(self.headers["Content-Length"])).decode())
+                body = json.dumps(self.server.answer).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        other = HTTPServer(("127.0.0.1", 0), Squatter)
+        thread = threading.Thread(target=other.serve_forever, args=(0.05,), daemon=True)
+        thread.start()
+        self.addCleanup(other.server_close)
+        self.addCleanup(other.shutdown)
+        secret = "stale-value-for-this-test"
+        self.write(os.path.join(self.state, "dashboard.json"), {"port": other.server_port, "pid": 1})
+        with open(os.path.join(self.state, "dashboard_token"), "w") as f:
+            f.write(secret)
+        for answer in ({"code": "abc"}, {"code": "abc", "proof": "0" * 64}, {"code": 'a"<x', "proof": "0"}, []):
+            other.answer = answer
+            self.assertIsNone(dashboard._running_url(), answer)
+        self.assertEqual(len(seen), 4)
+        self.assertNotIn(secret, "".join(seen))
+        # even with a right proof, a code that is not plain text is refused
+        with mock.patch.object(dashboard.hmac, "compare_digest", return_value=True):
+            other.answer = {"code": 'a"<x', "proof": "0"}
+            self.assertIsNone(dashboard._running_url())
+
+    def test_slow_drip_is_cut_and_a_second_launch_still_finds_the_server(self):
+        self.enable()
+        server = self.start(REQUEST_TIMEOUT=1.5, MAX_CONNECTIONS=4)
+        stop = threading.Event()
+        socks = [socket.create_connection(("127.0.0.1", server.server_port), timeout=5) for _ in range(4)]
+
+        def drip():
+            while not stop.wait(0.1):
+                for s in socks:
+                    try:
+                        s.sendall(b"G")
+                    except OSError:
+                        pass
+
+        dripper = threading.Thread(target=drip, daemon=True)
+        dripper.start()
+        try:
+            started = time.monotonic()
+            self.assertIsNotNone(dashboard._running_url())
+            self.assertLess(time.monotonic() - started, 5)
+            for s in socks:
+                try:
+                    self.assertNotIn(b" 200 ", s.recv(4096))
+                except ConnectionError:
+                    pass
+        finally:
+            stop.set()
+            dripper.join(5)
+            for s in socks:
+                s.close()
 
     def test_second_launch_reuses_the_running_server(self):
         self.enable()
@@ -258,6 +344,8 @@ class LifeTests(Base):
         create.assert_not_called()
         self.browser.assert_not_called()
         self.assertTrue(server.use_code(out.getvalue().split("#c=")[1].strip()))
+        with open(os.path.join(self.state, "dashboard_token")) as f:
+            self.assertEqual(f.read(), server.token)
 
     def test_stale_files_are_not_mistaken_for_a_running_server(self):
         self.write(os.path.join(self.state, "dashboard.json"), {"port": self.port, "pid": os.getpid()})
@@ -296,12 +384,32 @@ class SourceTests(Api):
 
     def test_missing_or_wrong_token(self):
         for path, (method, _, _) in dashboard.ROUTES.items():
-            if path == "/api/session":
+            if path in ("/api/session", "/api/launch"):   # proven otherwise, tested below
                 continue
             for token in (False, "wrong", self.server.token + "x", "\xe9"):
                 body = {} if method == "POST" else None
                 self.assertEqual(self.request(method, path, body, token=token)[0], 401, (path, token))
         self.assertFalse(self.server.stopping)
+
+    def test_only_a_whole_window_may_open_the_page_from_elsewhere(self):
+        redirect = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+        self.assertEqual(self.get("/", headers=redirect, token=False)[0], 200)
+        self.assertEqual(self.get("/api/status", headers=redirect)[0], 403)
+        self.assertEqual(self.post("/api/guard", {"on": False}, headers=redirect)[0], 403)
+        for change in ({"Sec-Fetch-Dest": "iframe"}, {"Sec-Fetch-Mode": "no-cors"}):
+            self.assertEqual(self.get("/", headers=dict(redirect, **change))[0], 403, change)
+
+    def test_launch_needs_proof_of_the_token_for_this_port(self):
+        port, token = self.server.server_port, self.server.token
+        for nonce, proof in (("n1", "0" * 64), ("n1", dashboard._proof(token, "ask", port + 1, "n1")),
+                             ("n1", dashboard._proof("wrong", "ask", port, "n1")), ("a|b", "x"), (1, "x")):
+            self.assertEqual(self.post("/api/launch", {"nonce": nonce, "proof": proof}, token=False)[0], 401)
+        self.assertEqual(self.post("/api/launch", {})[0], 400)         # the token header is not a proof
+        self.assertFalse(self.server.codes)
+        good = {"nonce": "n1", "proof": dashboard._proof(token, "ask", port, "n1")}
+        status, body, _ = self.post("/api/launch", good, token=False)
+        self.assertEqual(status, 200)
+        self.assertEqual(body["proof"], dashboard._proof(token, "reply", port, "n1", body["code"]))
 
     def test_no_cors_and_safe_headers(self):
         for status, _, headers in (self.get("/"), self.get("/api/status"), self.get("/nothing"),
@@ -351,7 +459,9 @@ class SessionTests(Api):
         self.assertEqual(self.post("/api/session", {"code": "no"}, token=False)[0], 401)
         status, body, _ = self.post("/api/session", {"code": code}, token=False)
         self.assertEqual((status, body), (200, {"token": self.server.token}))
-        self.assertEqual(self.post("/api/session", {"code": code}, token=False)[0], 401)
+        status, body, _ = self.post("/api/session", {"code": code}, token=False)
+        self.assertEqual(status, 401)
+        self.assertNotIn("aug dashboard", body["error"])   # the page adds that itself, once
         for bad in (1, None, ["a"]):
             self.assertEqual(self.post("/api/session", {"code": bad}, token=False)[0], 401)
 
@@ -391,38 +501,62 @@ class ControlTests(Api):
 
     def test_settings_are_saved_and_unknown_keys_kept(self):
         self.enable(mine=1, agents={"claude": {"warn": 55, "extra": "x"}})
-        limits = self.claude()["limits"]
-        self.assertEqual((limits["warn_5h"], limits["warn_7d"]), (55, 55))   # falls back to warn
         status, body, _ = self.post("/api/config", {
-            "warnings": False, "agents": {"claude": {"enabled": False, "stop_5h": 70, "warn_7d": 50.5}}})
+            "warnings": False, "agents": {"claude": {"enabled": False, "stop_5h": 70, WARN_5H: 50.5}}})
         self.assertEqual(status, 200)
         raw = self.read(self.config)
         self.assertEqual(raw["agents"]["claude"],
-                         {"warn": 55, "extra": "x", "enabled": False, "stop_5h": 70, "warn_7d": 50.5})
+                         {"warn": 55, "extra": "x", "enabled": False, "stop_5h": 70, WARN_5H: 50.5})
         self.assertEqual((raw["mine"], raw["warnings"], raw["dashboard_enabled"]), (1, False, True))
         self.assertFalse(body["warnings"])
-        self.assertEqual(body["providers"][0]["limits"]["warn_7d"], 50.5)
-        self.assertEqual(body["providers"][0]["limits"]["warn_5h"], 55)
+        self.assertEqual(body["providers"][0]["limits"][WARN_5H], 50.5)
+
+    def test_shown_warn_mark_is_the_level_the_hooks_use(self):
+        # a per-window value the hooks of this version may not read must not be shown as if they did
+        self.enable(agents={"claude": {"warn": 55, "warn_5h": 30}})
+        agent = core.load_config()["agents"]["claude"]
+        used = agent.get("warn_5h", agent.get("warn"))
+        p = self.claude()
+        self.assertEqual(p["windows"][0]["warn"], used)
+        unused = "warn" if PER_WINDOW else "warn_5h"
+        self.assertNotIn(unused, p["limits"])
+        self.assertEqual(self.post("/api/config", {"agents": {"claude": {unused: 40}}})[0], 400)
+        with mock.patch.object(dashboard, "_hooks_installed", return_value=True):
+            for pct, state in ((used - 1, "protected"), (used, "warn")):
+                os.environ["AGENTS_USAGE_GUARD_FAKE"] = usage(pct, 1)
+                self.assertEqual(self.claude()["state"], state, pct)
+        self.post("/api/config", {"warnings": False})
+        self.assertEqual([w["warn"] for w in self.claude()["windows"]], [None, None])
 
     def test_works_with_a_core_that_only_has_per_window_warn_levels(self):
         cfg = core.load_config()
         agent = cfg["agents"]["claude"]
         agent.pop("warn", None)
         agent.update(warn_5h=40, warn_7d=45)
-        defaults = {"enabled": True, "stop_5h": 80, "stop_7d": 85, "warn_5h": 60, "warn_7d": 60}
         with mock.patch.object(core, "load_config", return_value=cfg), \
-                mock.patch.object(core, "DEFAULT_AGENT", defaults), \
                 mock.patch.object(core, "evaluate", return_value=("ok", [])):
             status, body, _ = self.get("/api/status")
             self.assertEqual(status, 200)
-            limits = body["providers"][0]["limits"]
-            self.assertEqual((limits["warn_5h"], limits["warn_7d"]), (40, 45))
-            self.assertTrue(body["providers"][0]["warn_per_window"])
+            self.assertEqual([w["warn"] for w in body["providers"][0]["windows"]], [40, 45])
+            self.assertNotIn("warn", body["providers"][0]["limits"])
+
+    def test_status_leaves_the_hooks_usage_cache_alone(self):
+        cache = os.path.join(self.state, "cache.json")
+        reading = provider.reading(12, time.time() + 3600, 3, time.time() + 3600, "test", time.time())
+        with mock.patch.object(provider, "candidates", return_value=[("test", reading)]):
+            self.assertEqual(self.claude()["windows"][0]["pct"], 12)
+            self.assertFalse(os.path.exists(cache))
+            old = {"claude": {"fetched_at": 0, "org": None, "data": None}}
+            self.write(cache, old)
+            self.assertEqual(self.claude()["windows"][0]["pct"], 12)
+            self.assertEqual(self.read(cache), old)
+            provider.get_usage()                       # the hooks still write it
+            self.assertNotEqual(self.read(cache), old)
 
     def test_bad_values_change_nothing(self):
         before = self.read(self.config)
         claude = [{"stop_5h": v} for v in (0, 101, True, "70", None, [1], -5)]
-        claude += [{"warn": 50}, {"other": 1}, {"enabled": 1}, {"stop_5h": 50, "stop_7d": 500}, 5]
+        claude += [{"warn_7d" if not PER_WINDOW else "warn": 50}, {"other": 1}, {"enabled": 1}, {"stop_5h": 50, "stop_7d": 500}, 5]
         bodies = [{"agents": {"claude": c}} for c in claude]
         bodies += [{}, {"agents": {"codex9": {}}}, {"agents": {"../claude": {}}}, {"agents": []},
                    {"warnings": "off"}, {"enabled": False}, {"dashboard_enabled": False},
