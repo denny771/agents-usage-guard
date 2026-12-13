@@ -332,6 +332,7 @@ class WarningsOffTests(InProcess):
             self.assertTrue(core.load_config()["warnings"], value)
             self.assertIn("warnings must be true or false", core.config_warnings()[0])
 
+    @mock.patch.object(core, "fmt_reset", lambda _: "later")      # the countdown can tick between two calls
     def test_hooks_say_nothing_below_the_stop_and_still_stop(self):
         agent = dict(TOOL, tool_name="Agent")
         calls = [("prompt", 90, 1, None), ("pretool", 1, 90, TOOL)]
