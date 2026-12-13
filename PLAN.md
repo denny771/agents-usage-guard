@@ -60,7 +60,7 @@ Scope
 - Refactor current scripts into core + claude provider + claude adapter under the new state dir; keep the old `~/.claude/usage-guard` path working via migration.
 - Claude providers: statusline snapshot, `~/.claude.json` cache, Claude Desktop `plan-usage-history.json` (check the real file format first; ours had a `samples[].u` object and was ~11 h old).
 - Hooks: UserPromptSubmit (`decision: block`), PreToolUse matcher `*` (`permissionDecision: deny` + `continue: false`), warn note via `systemMessage` + `additionalContext`.
-- CLI: `status`, `on`, `off`, `set <agent> <5h|7d|warn> <n>`, `install`, `uninstall [--purge]`, `doctor`.
+- CLI: `status`, `on`, `off`, `set <agent> <5h|7d|warn> <n>`, `warnings on|off`, `install`, `uninstall [--purge]`, `doctor`.
 - Skill file (`SKILL.md`) installed for Claude.
 - Installer: merge-only, backup, idempotent, refuses invalid JSON.
 Verify first

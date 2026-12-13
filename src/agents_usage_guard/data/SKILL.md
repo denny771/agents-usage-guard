@@ -21,10 +21,12 @@ In the Claude desktop app, call the tool `mcp__ccd_session_mgmt__get_usage` firs
 
 ## Levels
 
+If `aug usage` says `"warnings": false` or `unknown (warnings off)`, the user turned usage warnings off: skip the 60% row, work normally, and do not suggest cheaper models or mention elevated usage. The stop still applies. In the desktop app, still run `aug usage` once to read this setting.
+
 | Usage | What to do |
 |---|---|
 | Under 60% | Work normally. |
-| 60% to 80% (weekly: 60% to 85%) | No parallel subagents or workflows. Use a cheaper model (`haiku` or `sonnet`) for any subagent. Keep the plan lean and tell the user usage is elevated. |
+| 60% to 80% (weekly: 60% to 85%), unless warnings are off | No parallel subagents or workflows. Use a cheaper model (`haiku` or `sonnet`) for any subagent. Keep the plan lean and tell the user usage is elevated. |
 | Over 80% (5-hour) or 85% (weekly) | The hooks block prompts and tool calls. Stop, don't try to work around it, and tell the user the percentage and the reset time. |
 | `unknown` | Usage can't be read, and the hooks allow everything. Work normally but stay economical on very large jobs. |
 

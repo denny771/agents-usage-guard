@@ -82,6 +82,15 @@ class BudgetTests(InProcess):
         agent = dict(BASH_CALL, tool_name="Agent")
         self.assertIn("additionalContext", self.hook("pretool", agent, limits=limits)["hookSpecificOutput"])
 
+    def test_warnings_off_keeps_the_cap(self):
+        limits = {"max_tool_calls": 10, "warnings": False}
+        agent = dict(BASH_CALL, tool_name="Agent")
+        for _ in range(9):
+            self.assertIsNone(self.hook("pretool", agent, limits=limits))
+        self.assertIsNone(self.hook("prompt", limits=limits))
+        self.hook("pretool", agent, limits=limits)
+        self.assertTrue(self.denied(self.hook("pretool", agent, limits=limits)))
+
     def test_idle_time_is_capped(self):
         with mock.patch.dict(os.environ, self.env):
             budget.track("t", False, 1000.0)
@@ -128,6 +137,13 @@ class CloudInstallTests(InProcess):
         os.makedirs(self.project)
         self.settings_file = os.path.join(self.project, ".claude", "settings.json")
         self.folder = os.path.join(self.project, ".claude", "usage-guard")
+
+    def test_install_copies_the_shared_warnings_setting(self):
+        budget_file = os.path.join(self.folder, "budget.json")
+        for value, expected in (("off", False), ("on", None)):
+            self.assertEqual(self.aug("warnings", value)[0], 0)
+            self.assertEqual(self.aug("cloud", "install", self.project)[0], 0)
+            self.assertEqual(self.read(budget_file).get("warnings"), expected)
 
     def test_install_merges_is_idempotent_and_uninstalls_cleanly(self):
         mine = {"matcher": "Bash", "hooks": [{"type": "command", "command": "echo mine"}]}

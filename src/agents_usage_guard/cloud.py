@@ -109,6 +109,8 @@ def install(project, tool_calls=None, minutes=None):
         value = budget[key]
         if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
             raise ValueError("%s in %s must be a number above 0" % (key, budget_path))
+    if not core.load_config()["warnings"]:     # cloud sessions cannot read your home folder
+        budget["warnings"] = False
     _strip(settings)
     hooks = settings.setdefault("hooks", {})
     for event, matcher, mode in EVENTS:

@@ -36,3 +36,7 @@ LF line endings (`.gitattributes`). Small functions, no frameworks, no new depen
 ## Gotcha: redirecting LOCALAPPDATA on Windows
 
 With `LOCALAPPDATA` redirected, the `python` launcher stub (WindowsApps) can no longer find runtimes and fails. Tests therefore always call `sys.executable` (an absolute path), never the bare name `python`. Do the same in scripts.
+
+## Warnings
+
+Adapters take the level from `core.evaluate` and never compare usage with `warn` themselves, so the shared `warnings` setting covers every provider. A provider that warns somewhere `core` cannot reach (the cloud budget script) must read the same setting. The stop must never depend on it.

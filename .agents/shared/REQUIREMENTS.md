@@ -17,6 +17,7 @@ These come directly from the project owner. Status is as of 2026-12-06. "Done" m
 | R11 | Open-source license: anyone may use, build on and sell the code, but not under the same name. | Done: MIT (`LICENSE`) + `TRADEMARKS.md`. Optional later: Apache-2.0 (explicit patent grant) with the same name policy |
 | R12 | Only the owner may merge pull requests. | Rule + `CODEOWNERS` + `GOVERNANCE.md` written; the GitHub settings must be switched on by the owner once the repo exists |
 | R13 | **Urgent:** also stop usage in Claude Code cloud sessions and protect quota from web sessions. | Partly done: opt-in per-session budget for cloud sessions (`aug cloud install`), see [#27](https://github.com/denny771/agents-usage-guard/issues/27). Verified on a real cloud session: repo hooks run and can block, no usage percentage is visible there. The budget was tried on a real cloud session on 2026-12-12 (limit 3: calls 1 to 3 ran, call 4 refused, `git status` still ran). Web chat cannot be stopped Web chat: no hook mechanism documented |
+| R14 | Warnings can be turned off with one setting shared by every provider; the stop is never affected. | Done (`warnings`, `aug warnings on\|off`) |
 
 ## R4 acceptance: one command, friendly
 

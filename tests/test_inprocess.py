@@ -313,5 +313,56 @@ class InstallerEdgeTests(InProcess):
         self.assertFalse(os.path.exists(self.state))
 
 
+class WarningsOffTests(InProcess):
+    def hook(self, mode, five, seven, payload=None):
+        return self.call(hooks.run_hook, "claude", mode, stdin=json.dumps(payload or {}),
+                         env=self.usage_env(five, seven))[1]
+
+    def test_every_agent_gets_the_shared_setting(self):
+        with mock.patch.object(core, "AGENTS", ("claude", "future")):
+            self.config({"warnings": False})
+            for name, a in core.load_config()["agents"].items():
+                self.assertEqual(core.evaluate({"five_hour_pct": 70}, a), ("ok", []), name)
+                self.assertEqual(core.evaluate({"five_hour_pct": 80}, a)[0], "stop", name)
+                self.assertEqual(core.evaluate({"seven_day_pct": 85}, a)[0], "stop", name)
+
+    def test_only_false_turns_warnings_off(self):
+        for value in ("off", 0, None):
+            self.config({"warnings": value})
+            self.assertTrue(core.load_config()["warnings"], value)
+            self.assertIn("warnings must be true or false", core.config_warnings()[0])
+
+    def test_hooks_say_nothing_below_the_stop_and_still_stop(self):
+        agent = dict(TOOL, tool_name="Agent")
+        calls = [("prompt", 90, 1, None), ("pretool", 1, 90, TOOL)]
+        before = [self.hook(*c) for c in calls]
+        self.assertEqual(self.aug("warnings", "off")[0], 0)
+        for mode, payload in (("prompt", None), ("pretool", agent)):
+            self.assertEqual(self.hook(mode, 70, 70, payload), "")
+        self.assertEqual([self.hook(*c) for c in calls], before)
+        self.assertIn("block", before[0])
+        self.assertIn("deny", before[1])
+        self.assertEqual(self.aug("warnings", "on")[0], 0)
+        self.assertIn("Conserve quota", self.hook("prompt", 70, 1))
+
+    def test_commands_report_the_setting(self):
+        self.aug("set", "claude", "5h", "75")
+        self.aug("warnings", "off")
+        self.assertEqual(core.load_config()["agents"]["claude"]["stop_5h"], 75)     # other settings are kept
+        self.assertIn("warnings: off", self.aug("status")[1])
+        self.assertIn("warnings: off", self.aug("doctor")[1])
+        self.assertFalse(json.loads(self.aug("usage", env=self.usage_env(1, 1))[1])["warnings"])
+
+    def test_unknown_usage_still_reports_the_setting(self):
+        for value, expected in (("on", "unknown"), ("off", "unknown (warnings off)")):
+            self.aug("warnings", value)
+            with mock.patch.object(provider, "get_usage", return_value=None):
+                self.assertEqual(self.aug("usage")[1].strip(), expected)
+
+    def test_unwritable_config_is_reported(self):
+        with mock.patch.object(core, "write_json_atomic", return_value=False):
+            self.assertEqual(self.aug("warnings", "off")[0], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
