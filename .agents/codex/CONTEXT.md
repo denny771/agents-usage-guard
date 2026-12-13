@@ -1,4 +1,4 @@
-# Codex context (research only, nothing implemented, everything unverified)
+# Codex context (session file provider written but not wired; everything unverified)
 
 Sources: Codex hooks docs (read through a summary), the Hiosdra/codex-usage-guard README and docs, vickingur/usage-guard source. Re-verify against the current docs and a real install before writing code (PLAN.md v0.2).
 
@@ -14,7 +14,35 @@ Sources: Codex hooks docs (read through a summary), the Hiosdra/codex-usage-guar
 ## Usage sources
 
 - Preferred: spawn `codex app-server` over stdio and call JSON-RPC `account/rateLimits/read` (after `initialize`), about 5 s timeout. Plus/Pro shape: `secondary` with `usedPercent`, `windowDurationMins` (10080), `resetsAt` (Unix seconds). Business/Enterprise uses `individualLimit {limit, used, remainingPercent, resetsAt}`; treat as unknown until supported.
-- Fallback: last `token_count` event's `rate_limits` (`primary` 300 min, `secondary` 10080 min; `used_percent`, `resets_at`) from the newest `~/.codex/sessions/**/*.jsonl` (read the last ~512 KB). Mark as stale-capable.
+- Fallback, and the only source built so far (`providers/codex.py`, see below): the `rate_limits` of `token_count` events in the session files. Stale-capable.
+
+## Session file provider (issue 8, written 2026-12-13)
+
+`src/agents_usage_guard/providers/codex.py`, tested on synthetic files only. Not wired into `core.AGENTS`, hooks, CLI or installer. No file under a real `~/.codex` was opened and `codex` was never run, so **nothing below is verified**. Sources were read on 2026-12-13 through page summaries, from the `main` branch or third-party code, not from an installed version.
+
+Format facts (all **unverified**):
+
+| Fact | Source |
+|---|---|
+| Files are `<codex home>/sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl`, dated in local time, month and day zero-padded. A thread revert adds `_<rollout id>` | [recorder.rs](https://github.com/openai/codex/blob/main/codex-rs/rollout/src/recorder.rs); the value `sessions` was not in the part read |
+| `CODEX_HOME` moves the Codex folder, default `~/.codex` | [environment variables page](https://learn.chatgpt.com/docs/config-file/environment-variables), search summary |
+| Each line has `timestamp` (UTC, ms, `Z`), `type`, `payload`, sometimes `ordinal` | recorder.rs |
+| Usage lines are `type: event_msg`, `payload.type: token_count`, with `payload.rate_limits` (may be null) | [protocol.rs](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/protocol.rs), [abtop collector](https://docs.rs/crate/abtop/0.4.6/source/src/collector/codex.rs) |
+| `rate_limits.primary` / `secondary` each hold `used_percent` (float, can exceed 100), `window_minutes`, `resets_at` (Unix seconds); the last two are optional. The comment calls it a rolling window | protocol.rs |
+| 300 minutes is the 5-hour window, 10080 the weekly one. Free plans reportedly send the weekly one as `primary` | abtop sample and comment |
+| `rate_limits.limit_id` is `codex` or absent for the account; other values are limits of one model | abtop only |
+| Other fields: `limit_name`, `credits`, `individual_limit`, `spend_control_reached`, `plan_type`, `rate_limit_reached_type` | protocol.rs |
+| Some rollouts may be stored compressed (`.jsonl.zst`), and archived ones move to a flat folder | search summary and recorder.rs |
+
+Choices made (change them if real files disagree):
+
+- Reads the last 512 KB of the 5 most recently modified `rollout-*.jsonl` files in the newest 31 day folders. Links, `.zst` files and archived sessions are not read. Lines over 64 KB are not parsed.
+- Parses only lines containing both `rate_limits` and `token_count`; keeps percentages, reset times and the line time. Writes nothing (no cache yet; add one when wiring, not by overwriting the Claude entry in `cache.json`).
+- Windows are matched by exact length (300 or 10080), not by slot. Any other length, a `limit_id` other than `codex`, or `individual_limit` alone means unknown.
+- The **newest** reading per window wins, not the highest as for Claude, so that an early reset or account change is not outlived by an old line. A reading past its reset is dropped; one without a reset time counts for `fresh_seconds`.
+- Returns the same keys as the Claude provider, with `source: codex_sessions`.
+
+Still to check with a Codex subscription (CLI, desktop app, IDE): the folder layout; the field names on a real `token_count` line; whether `window_minutes` is exactly 300 and 10080; whether `limit_id` appears; what Free, Business and Enterprise send; whether recent files are ever compressed; whether a resumed or forked session copies old `token_count` lines under new timestamps; and whether the percentages match `/status`.
 
 ## Open questions
 
