@@ -48,15 +48,31 @@ def read_json(p):
 
 def write_json_atomic(p, obj):
     """Write via temp file + replace so concurrent hook runs never see a partial file."""
+    tmp = None
     try:
         os.makedirs(os.path.dirname(p), exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p), suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(obj, f, indent=2)
-        os.replace(tmp, p)
+        retry_locked(os.replace, tmp, p)
         return True
     except Exception:
+        if tmp:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
         return False
+
+
+def retry_locked(fn, *args):
+    """Windows refuses to replace or remove a file while another process has it open, briefly here."""
+    for _ in range(5):
+        try:
+            return fn(*args)
+        except PermissionError:
+            time.sleep(0.05)
+    return fn(*args)
 
 
 def to_epoch(value):
@@ -245,7 +261,7 @@ def override_notes():
             out.append(("info", f"timed override {p} has expired, so it no longer switches the guard off "
                                 "(`aug on` removes it)"))
         elif kind == "invalid":
-            out.append(("warn", f"override file {p} has an expiry that cannot be read, so the guard stays ON. "
+            out.append(("warn", f"override file {p} has an expiry that cannot be read or is too far ahead, so the guard stays ON. "
                                 "Run `aug off --for 2h` again, or empty the file to stay off until you remove it"))
         elif kind == "unreadable":
             out.append(("warn", f"override file {p} cannot be read, so the guard stays OFF until it is removed"))

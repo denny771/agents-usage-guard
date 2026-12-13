@@ -31,7 +31,8 @@ def _write(line):
             size = 0
         if size >= MAX_BYTES:
             try:
-                os.replace(p, p + ".1")
+                if os.path.getsize(p) >= MAX_BYTES:      # unless another hook has just rotated it
+                    os.replace(p, p + ".1")
             except OSError:            # held open elsewhere; keep writing for a while, but never without end
                 if size >= 4 * MAX_BYTES:
                     return

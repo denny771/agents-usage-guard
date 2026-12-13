@@ -87,7 +87,7 @@ class TimedOverrideTests(SwitchBase):
             self.assertEqual(core.read_override(p)[0], "invalid", content)
             self.assertIsNone(core.override_reason(), content)
         self.assertIn("deny", self.hook())
-        self.assertIn("cannot be read, so the guard stays ON", self.aug("status")[1])
+        self.assertIn("cannot be read or is too far ahead, so the guard stays ON", self.aug("status")[1])
         self.assertIn("[warn] override file", self.aug("doctor")[1])
         # touching the file again would change nothing, so the message asks for something that does
         self.assertIn("empty the file", self.hook())
@@ -275,6 +275,22 @@ class LastRunAndDoctorTests(SwitchBase):
         self.assertEqual(core.config_warnings(), [])
         self.config(core.default_config_dict())
         self.assertEqual(core.config_warnings(), [])
+
+
+class LockedFileTests(SwitchBase):
+    """Windows refuses to replace or remove a file another process has open."""
+
+    def test_on_reports_a_file_it_cannot_remove(self):
+        self.assertEqual(self.aug("off")[0], 0)
+        with mock.patch.object(os, "remove", side_effect=PermissionError), mock.patch.object(time, "sleep"):
+            code, _, err = self.aug("on")
+        self.assertEqual(code, 1)
+        self.assertIn("may still be OFF", err)
+
+    def test_a_failed_write_leaves_no_temp_file(self):
+        with mock.patch.object(os, "replace", side_effect=PermissionError), mock.patch.object(time, "sleep"):
+            self.assertFalse(core.set_override(time.time() + 60))
+        self.assertEqual([f for f in os.listdir(self.state) if f.endswith(".tmp")], [])
 
 
 if __name__ == "__main__":

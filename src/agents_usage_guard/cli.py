@@ -71,7 +71,11 @@ def cmd_on(args):
     removed = []
     for p in core.override_files():
         if os.path.exists(p):
-            os.remove(p)
+            try:
+                core.retry_locked(os.remove, p)
+            except OSError:
+                print(f"Could not remove {p}, so the guard may still be OFF. Try again.", file=sys.stderr)
+                return 1
             removed.append(p)
     if removed:
         log.switch_event("on")

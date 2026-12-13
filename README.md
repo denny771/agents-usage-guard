@@ -82,7 +82,7 @@ Past a warn level (60% by default, set separately for the 5-hour and weekly wind
 
 `aug off`, or create the file `~/.agents-usage-guard/override`, or set `AGENTS_USAGE_GUARD_OFF=1`. The old prototype's override file and `CLAUDE_GUARD_OFF=1` still work. Takes effect on the next prompt or tool call. In the desktop app the file is the practical switch.
 
-**For a while only:** `aug off --for 2h` (also `90m` or `1h30m`, up to 168h) turns the guard off and lets it come back on by itself. Re-run `python install.py` first: an older installed copy would stay off, so the command refuses there. A plain `aug off`, or a file you make yourself (empty or with any text), stays off until you remove it. `aug off` after a timed one removes the time limit.
+**For a while only:** `aug off --for 2h` (also `90m` or `1h30m`, up to 168h) turns the guard off and lets it come back on by itself. Re-run `python install.py` first: an older installed copy would stay off, so the command refuses there. A plain `aug off`, or a file you make yourself (empty, or any text that is not a timed entry naming `until`), stays off until you remove it. `aug off` after a timed one removes the time limit.
 
 The timed file holds `{"until": <epoch seconds>}`. If that expiry is damaged or more than 7 days ahead, the guard stays **on**, and `status` and `doctor` say so: you asked for a limited pause, and a stop you can see and override again is safer than a guard that stays off without anyone noticing. A file that cannot be read at all counts as a plain switch (off), and `status` and `doctor` say that too. If a file from an earlier pause is still there when you are stopped, empty it (or run `aug off`) rather than creating it again.
 
