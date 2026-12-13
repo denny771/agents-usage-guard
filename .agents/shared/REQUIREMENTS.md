@@ -6,7 +6,7 @@ These come directly from the project owner. Status is as of 2026-12-06. "Done" m
 |---|---|---|
 | R1 | Stay legal: do nothing that breaches provider terms or invites legal action. See `LEGAL.md`. | Ongoing; OAuth source removed 2026-12-06, no open decision |
 | R2 | `.agents/.secrets` must never be pushed to a repository. | Done: git-ignore rule, `check_secrets.py`, git hooks, CI step, tests |
-| R3 | Limits are set separately for the 5-hour and weekly windows. | Stop limits: done (`stop_5h`, `stop_7d`). Warn level is still one shared value: planned (`warn_5h`, `warn_7d`, v0.2) |
+| R3 | Limits are set separately for the 5-hour and weekly windows. | Done: stop limits (`stop_5h`, `stop_7d`) and warn levels (`warn_5h`, `warn_7d`; the old `warn` is a fallback for both) |
 | R4 | Set up with one command; friendly for ordinary users. | Planned (v0.2 `aug setup`); today `python install.py` |
 | R5 | Very efficient: usable on low-spec machines. | Budgets below; hook about 190 ms measured (target under 150 ms, v0.4) |
 | R6 | A dashboard server: beautiful, efficient, small, per-provider config and usage; port conflict means try port+1 until free. | Planned (v0.3). Spec: `DASHBOARD.md` |
@@ -36,4 +36,4 @@ These come directly from the project owner. Status is as of 2026-12-06. "Done" m
 
 ## R3 detail: separate limits
 
-`stop_5h` and `stop_7d` are independent; either one crossing stops the agent. Keep them independent in every UI (CLI, dashboard) and in every provider. When warn becomes per-window, keep reading the old single `warn` key as a fallback for both.
+`stop_5h` and `stop_7d` are independent; either one crossing stops the agent. Keep them independent in every UI (CLI, dashboard) and in every provider. Warn levels are per window too (`warn_5h`, `warn_7d`); keep reading the old single `warn` key as a fallback for both.

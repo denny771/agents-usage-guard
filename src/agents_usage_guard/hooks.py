@@ -2,7 +2,7 @@
 import json
 import sys
 
-from . import core
+from . import core, log
 
 
 def _read_stdin():
@@ -24,6 +24,7 @@ def run_hook(agent, mode):
     payload = _read_stdin()
     if not isinstance(payload, dict):
         payload = {}
+    log.mark_run(mode)     # before the switch, so `doctor` sees that hooks run while the guard is off
     if core.override_reason():
         return
     cfg = core.load_config()
@@ -37,6 +38,7 @@ def run_hook(agent, mode):
     usage = provider.get_usage(cfg)
     level, details = core.evaluate(usage, cfg["agents"][agent]) if usage else ("ok", [])
     out = adapter.hook_output(mode, level, details, payload) if usage else None  # unknown usage: allow
+    event = level if out else None     # a stop or warning that is really given; a refresh request is neither
     # A subagent (agent_id) is asked too, or long subagent work would run on an old reading. Each is counted
     # apart, because one without the tool must not use up the main session's request.
     asker = json.dumps([str(payload.get(k) or "") for k in ("session_id", "agent_id")])  # no two pairs alike
@@ -48,6 +50,8 @@ def run_hook(agent, mode):
         extra["additionalContext"] = " ".join(filter(None, (extra.get("additionalContext"), note["additionalContext"])))
     if out:
         print(json.dumps(out))
+    if event:
+        log.usage_event(event, mode, usage)     # after the answer is out, so logging can never lose it
 
 
 def run_statusline():

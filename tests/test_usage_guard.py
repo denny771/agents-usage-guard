@@ -246,7 +246,7 @@ class ProviderTests(Base):
         self.write(os.path.join(self.state, "config.json"),
                    {"agents": {"claude": {"stop_5h": 500, "stop_7d": "abc", "warn": True}}})
         a = core.load_config()["agents"]["claude"]
-        self.assertEqual((a["stop_5h"], a["stop_7d"], a["warn"]), (80, 85, 60))
+        self.assertEqual((a["stop_5h"], a["stop_7d"], a["warn_5h"], a["warn_7d"]), (80, 85, 60, 60))
         self.assertEqual(len(core.config_warnings()), 3)
         with open(os.path.join(self.state, "config.json"), "w") as f:
             f.write("{ not json")
@@ -419,7 +419,7 @@ class InstallerTests(Base):
         self.assertEqual(json.loads(old.stdout)["decision"], "block")
         self.assertTrue(os.path.exists(os.path.join(self.legacy, "config.json.migrated")))
         a = self.read(os.path.join(self.state, "config.json"))["agents"]["claude"]
-        self.assertEqual((a["stop_5h"], a["stop_7d"], a["warn"]), (70, 90, 50))
+        self.assertEqual((a["stop_5h"], a["stop_7d"], a["warn_5h"], a["warn_7d"]), (70, 90, 50, 50))
         with open(skill) as f:
             self.assertIn("aug.py usage", f.read())  # replaced in place
 

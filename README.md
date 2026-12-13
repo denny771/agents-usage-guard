@@ -29,8 +29,8 @@ Only the Claude row is implemented and tested. See [PLAN.md](PLAN.md) for the ro
 
 | Usage | Behaviour |
 |---|---|
-| under 60% | nothing |
-| 60% and up | prompts get a note telling Claude to avoid parallel agents and use a cheaper model for subagents (nothing with warnings off) |
+| both windows under their warn level (60% by default) | nothing |
+| 5-hour or weekly at its warn level | prompts get a note telling Claude to avoid parallel agents and use a cheaper model for subagents (nothing with warnings off) |
 | 5-hour at 80% or weekly at 85% | prompts are blocked; every tool call is denied and the turn is stopped, so a long task halts mid-way |
 | usage unknown | everything is allowed. A broken or unreachable data source never locks you out |
 
@@ -43,7 +43,7 @@ This tool works with your own provider accounts, so privacy is a hard rule, not 
 - **No network calls.** The guard, the installer and the commands never connect to the internet. Nothing is sent to the author, to a server of ours, or to any third party. There is no telemetry, analytics, crash reporting or update check. (The only thing the installer runs is our own hook command, locally, as a self-test.)
 - **Your provider tokens stay yours.** We do not read, copy, store or send your access tokens, API keys, login files or keychain entries. The guard never asks for them.
 - **Your personal information is not touched.** We do not read your prompts, conversations, code or account details. The only numbers we read are your usage percentages and reset times, from files the agent already keeps on your computer.
-- **What we store**, all in `~/.agents-usage-guard/` on your machine: your settings, a short-lived cache of the usage numbers, and the on/off override. Delete it any time with `aug uninstall --purge`.
+- **What we store**, all in `~/.agents-usage-guard/` on your machine: your settings, a short-lived cache of the usage numbers, the on/off override, when each hook last ran, and a small [log](#the-log) of stops and warnings. Delete it any time with `aug uninstall --purge`.
 - **Your agent talks to its own provider as it always did.** That traffic belongs to the agent, not to this tool, and we do not intercept or change it.
 
 A test fails the build if network or token code is added to the Claude provider. You can check the code yourself: it is small, standard library only.
@@ -66,21 +66,29 @@ Run `python ~/.agents-usage-guard/app/aug.py <command>` (alias it to `aug` if yo
 |---|---|
 | `status` | switch state, thresholds, current usage, source and age |
 | `usage` | usage as JSON, or `unknown` |
-| `off` / `on` | turn the guard off (creates an override file) / on again |
-| `set claude 5h 70` | change a threshold (`5h`, `7d`, `warn`); also `enabled on\|off` |
+| `off [--for 2h]` / `on` | turn the guard off (creates an override file), for good or for a while / on again |
+| `set claude 5h 70` | change a threshold: stop `5h`, `7d`; warn `warn-5h`, `warn-7d`, or `warn` for both; also `enabled on\|off` |
 | `warnings off` / `warnings on` | stop or resume the usage warnings, for every provider; the hard stop is not affected |
 | `install` / `uninstall [--purge]` | add or remove the hooks |
-| `doctor` | check the installation and every usage source, and say what is blind |
+| `doctor` | check the installation, the settings and every usage source, show when each hook last ran, test the installed command, and say what is blind |
 
-Settings live in `~/.agents-usage-guard/config.json`.
+Settings live in `~/.agents-usage-guard/config.json`. Each agent has `stop_5h`, `stop_7d`, `warn_5h` and `warn_7d`. The older single `warn` key still works, but only for a window that has no `warn_5h` or `warn_7d` of its own (a newly created config has both).
 
 ## Turning the warnings off
 
-Past the warn level (60% by default) the guard tells the agent to conserve quota: no parallel subagents, a cheaper model. If you do not want that, run `aug warnings off` (or set `"warnings": false` in `config.json`). It applies to every provider, and the stop at your limits works exactly as before. The desktop app may still ask the agent to refresh an old reading, because the stop depends on it. A project with the cloud budget keeps its own copy of the setting: run `cloud install` there again and commit. The setting of whoever runs `cloud install` wins, so a value edited into `budget.json` by hand is replaced.
+Past a warn level (60% by default, set separately for the 5-hour and weekly windows) the guard tells the agent to conserve quota: no parallel subagents, a cheaper model. If you do not want that, run `aug warnings off` (or set `"warnings": false` in `config.json`). It applies to every provider, and the stop at your limits works exactly as before. The desktop app may still ask the agent to refresh an old reading, because the stop depends on it. A project with the cloud budget keeps its own copy of the setting: run `cloud install` there again and commit. The setting of whoever runs `cloud install` wins, so a value edited into `budget.json` by hand is replaced.
 
 ## Switching it off (urgent work)
 
 `aug off`, or create the file `~/.agents-usage-guard/override`, or set `AGENTS_USAGE_GUARD_OFF=1`. The old prototype's override file and `CLAUDE_GUARD_OFF=1` still work. Takes effect on the next prompt or tool call. In the desktop app the file is the practical switch.
+
+**For a while only:** `aug off --for 2h` (also `90m` or `1h30m`, up to 168h) turns the guard off and lets it come back on by itself. Re-run `python install.py` first: an older installed copy would stay off, so the command refuses there. A plain `aug off`, or a file you make yourself (empty, or any text that is not a timed entry naming `until`), stays off until you remove it. `aug off` after a timed one removes the time limit.
+
+The timed file holds `{"until": <epoch seconds>}`. If that expiry is damaged or more than 7 days ahead, the guard stays **on**, and `status` and `doctor` say so: you asked for a limited pause, and a stop you can see and override again is safer than a guard that stays off without anyone noticing. A file that cannot be read at all counts as a plain switch (off), and `status` and `doctor` say that too. If a file from an earlier pause is still there when you are stopped, empty it (or run `aug off`) rather than creating it again.
+
+## The log
+
+`~/.agents-usage-guard/guard.log` records each stop and warning the agent was given, `aug off` / `aug on`, and hook errors. A line holds a UTC time, fixed words, percentages or minutes, and for an error its type name. It never holds tokens, prompts, tool names or inputs, project paths, session ids or anything from a conversation. It is kept to about 64 KB, with one older file (`guard.log.1`), and it stays on your computer. A log that cannot be written is ignored; it never changes what a hook answers. `aug off` by hand-made file or environment variable is not logged.
 
 ## Cloud sessions (claude.ai/code)
 

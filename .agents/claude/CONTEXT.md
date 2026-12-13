@@ -30,7 +30,7 @@ Facts are marked V (verified on a real install, 2026-12-06, Windows 11, Claude d
 
 ## Code map
 
-`src/aug.py` launcher; `agents_usage_guard/`: `core.py` (paths, config, switches, decision), `providers/claude.py` (sources, merge = highest value per window across usable readings), `adapters/claude.py` (hook output, settings edits), `hooks.py`, `installer.py`, `cli.py`. Installed copy lives in `~/.agents-usage-guard/app/`. Hook command: `"<python>" "<app>/aug.py" hook claude <prompt|pretool|posttool> || true`.
+`src/aug.py` launcher; `agents_usage_guard/`: `core.py` (paths, config, switches, decision), `providers/claude.py` (sources, merge = highest value per window across usable readings), `adapters/claude.py` (hook output, settings edits), `hooks.py`, `log.py` (event log and last hook run), `installer.py`, `cli.py`. Installed copy lives in `~/.agents-usage-guard/app/`. Hook command: `"<python>" "<app>/aug.py" hook claude <prompt|pretool|posttool> || true`.
 
 ## Legacy install (the prototype, handled by `install`)
 

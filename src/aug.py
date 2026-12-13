@@ -10,8 +10,12 @@ import sys
 def _safe(fn, *args):
     try:
         fn(*args)
-    except BaseException:  # noqa: BLE001 - a hook must fail open on anything
-        pass
+    except BaseException as e:  # noqa: BLE001 - a hook must fail open on anything
+        try:
+            from agents_usage_guard import log
+            log.hook_error(e)
+        except BaseException:  # noqa: BLE001
+            pass
     sys.exit(0)
 
 

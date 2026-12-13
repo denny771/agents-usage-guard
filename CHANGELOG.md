@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New: `aug off --for 2h` (or `90m`, `1h30m`, up to 168h) turns the guard off and lets it come back on by itself. A plain `aug off` or a hand-made override file still stays off until removed. A timed file whose expiry cannot be read leaves the guard on, and `status` and `doctor` say so. Re-run `python install.py` to get it.
+- New: a small rotating log (`~/.agents-usage-guard/guard.log`) of stops, warnings, switch changes and hook errors, with percentages only: no tokens, prompts, tool data, paths or session content.
+- `doctor` also shows when each hook last ran, the override state and the log, names a missing hook, and checks more of `config.json` (types, ranges, unknown agent settings, a warn level that can never show).
+- Fix: `doctor` no longer crashes when `agents` in `config.json` is not an object, and no longer says the guard is on when the config disables it.
+- New: separate warn levels for the 5-hour and weekly windows (`warn_5h`, `warn_7d`; `aug set claude warn-5h|warn-7d N`). An existing `warn` value still applies to both, and `aug set claude warn N` still sets both. The stop is unchanged. Re-run `python install.py` to get it.
 - New: `aug warnings off` turns the usage warnings off for every provider while the hard stop keeps working. Re-run `python install.py` to get it. In a project with the cloud budget, run `aug cloud install` again and commit.
 - New, Claude desktop app: the guard reads live usage from the app's own usage tool, saved by a new `PostToolUse` hook, and asks Claude to refresh it when it is more than 10 minutes old. Re-run `python install.py` to get it.
 - Fix: the secret scan reads file names that are not valid UTF-8, `cloud install` replaces its script instead of writing into an existing file, and two subagent ids can no longer be mistaken for each other.

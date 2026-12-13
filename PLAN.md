@@ -42,8 +42,8 @@ agent hook ──> adapter (per agent) ──> core.decide(usage, config) ──
 {
   "enabled": true,
   "agents": {
-    "claude": {"enabled": true, "stop_5h": 80, "stop_7d": 85, "warn": 60},
-    "codex":  {"enabled": true, "stop_5h": 80, "stop_7d": 85, "warn": 60}
+    "claude": {"enabled": true, "stop_5h": 80, "stop_7d": 85, "warn_5h": 60, "warn_7d": 60},
+    "codex":  {"enabled": true, "stop_5h": 80, "stop_7d": 85, "warn_5h": 60, "warn_7d": 60}
   },
   "cache_seconds": 60
 }
@@ -60,7 +60,7 @@ Scope
 - Refactor current scripts into core + claude provider + claude adapter under the new state dir; keep the old `~/.claude/usage-guard` path working via migration.
 - Claude providers: statusline snapshot, `~/.claude.json` cache, Claude Desktop `plan-usage-history.json` (check the real file format first; ours had a `samples[].u` object and was ~11 h old).
 - Hooks: UserPromptSubmit (`decision: block`), PreToolUse matcher `*` (`permissionDecision: deny` + `continue: false`), warn note via `systemMessage` + `additionalContext`.
-- CLI: `status`, `on`, `off`, `set <agent> <5h|7d|warn> <n>`, `warnings on|off`, `install`, `uninstall [--purge]`, `doctor`.
+- CLI: `status`, `on`, `off`, `set <agent> <5h|7d|warn|warn-5h|warn-7d> <n>`, `warnings on|off`, `install`, `uninstall [--purge]`, `doctor`.
 - Skill file (`SKILL.md`) installed for Claude.
 - Installer: merge-only, backup, idempotent, refuses invalid JSON.
 Verify first
@@ -124,7 +124,7 @@ Done when
 
 Source of truth: `.agents/shared/REQUIREMENTS.md` (R1-R11). Where each lands:
 
-- **v0.2:** `aug setup` (one command, plain-language questions, `--yes`, self-test, one-screen summary); separate warn levels per window (`warn_5h`, `warn_7d`, old `warn` kept as fallback); Codex.
+- **v0.2:** `aug setup` (one command, plain-language questions, `--yes`, self-test, one-screen summary); separate warn levels per window (`warn_5h`, `warn_7d`, old `warn` kept as fallback; done); Codex.
 - **v0.3:** dashboard per `.agents/shared/DASHBOARD.md` (per-provider cards, separate 5h/7d inputs, preferred port 47615 then +1 until one binds, loopback only, security tests).
 - **v0.4:** efficiency budgets measured and enforced (hook under 150 ms, dashboard under 30 MB, page under 50 KB); `doctor` reports admin-policy restrictions read-only.
 - **v0.6 (new):** scopes per `.agents/shared/SCOPES.md`: local and global (admin-run only), stricter-wins resolution, never crossing admin rules.

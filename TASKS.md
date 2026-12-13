@@ -31,14 +31,12 @@ Rules that apply to every task: [CONTRIBUTING.md](CONTRIBUTING.md), [`.agents/sh
 | Codex provider: read rate limits from local Codex files | Large | A Codex subscription |
 | Codex adapter: write `~/.codex/hooks.json` (hook trust prompt, Windows command) | Large | A Codex subscription |
 | `aug setup`: one command, plain questions, `--yes`, self-test | Medium | Python |
-| Separate warn levels for the 5-hour and weekly windows (`warn_5h`, `warn_7d`) | Easy | Python |
 
 ## Later
 
 | Task | Release | Size |
 |---|---|---|
 | Local dashboard (loopback only, token, security tests) | v0.3 | Large |
-| `doctor` improvements, log file, timed override | v0.4 | Medium |
 | Research a third agent with a readable quota source (Gemini is blocked today) | v0.5 | Research |
 | Local and global scopes | v0.6 | Large |
 | Warn and cap the Claude "Projects credit" (**blocked**: no local source for it yet, see [#24](https://github.com/denny771/agents-usage-guard/issues/24)) | not scheduled | Research |

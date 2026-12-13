@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from . import core
+from . import core, log
 from .adapters import claude as adapter
 
 
@@ -46,7 +46,8 @@ def ensure_config():
     note = "created default config"
     if isinstance(legacy, dict):
         a = cfg["agents"]["claude"]
-        for old, new in (("stop_five_hour_pct", "stop_5h"), ("stop_seven_day_pct", "stop_7d"), ("warn_pct", "warn")):
+        for old, new in (("stop_five_hour_pct", "stop_5h"), ("stop_seven_day_pct", "stop_7d"),
+                         ("warn_pct", "warn_5h"), ("warn_pct", "warn_7d")):
             if core._pct(legacy.get(old), None) is not None:
                 a[new] = legacy[old]
         note = "migrated thresholds from the legacy install"
@@ -123,6 +124,7 @@ def cleanup_legacy():
 def run_command(command, fake):
     env = dict(os.environ)
     env[core.ENV_FAKE] = fake
+    env[log.ENV_SELFTEST] = "1"              # a made-up 99% must not reach the log or "last hook run"
     env.pop(core.LEGACY_ENV_FAKE, None)
     env.pop(core.ENV_OFF, None)
     env.pop(core.LEGACY_ENV_OFF, None)
