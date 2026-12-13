@@ -21,7 +21,7 @@ In the Claude desktop app, call the tool `mcp__ccd_session_mgmt__get_usage` firs
 
 ## Levels
 
-If the JSON says `"warnings": false`, the user turned usage warnings off: skip the 60% row, work normally, and do not suggest cheaper models or mention elevated usage. The stop still applies. In the desktop app, still run `aug usage` once to read this setting.
+If `aug usage` says `"warnings": false` or `unknown (warnings off)`, the user turned usage warnings off: skip the 60% row, work normally, and do not suggest cheaper models or mention elevated usage. The stop still applies. In the desktop app, still run `aug usage` once to read this setting.
 
 | Usage | What to do |
 |---|---|

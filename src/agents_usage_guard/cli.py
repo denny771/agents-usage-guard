@@ -20,7 +20,8 @@ def _read_settings():
 def cmd_usage(args):
     u = provider.get_usage()
     if not u:
-        print("unknown")
+        # the desktop app reads its percentages elsewhere, so the setting is reported here too
+        print("unknown" if core.load_config()["warnings"] else "unknown (warnings off)")
         return 0
     out = {k: v for k, v in u.items() if k != "observed_at"}
     out["warnings"] = core.load_config()["warnings"]      # the bundled skill reads this

@@ -30,7 +30,7 @@ Only the Claude row is implemented and tested. See [PLAN.md](PLAN.md) for the ro
 | Usage | Behaviour |
 |---|---|
 | under 60% | nothing |
-| 60% and up | prompts get a note telling Claude to avoid parallel agents and use a cheaper model for subagents |
+| 60% and up | prompts get a note telling Claude to avoid parallel agents and use a cheaper model for subagents (nothing with warnings off) |
 | 5-hour at 80% or weekly at 85% | prompts are blocked; every tool call is denied and the turn is stopped, so a long task halts mid-way |
 | usage unknown | everything is allowed. A broken or unreachable data source never locks you out |
 
@@ -76,7 +76,7 @@ Settings live in `~/.agents-usage-guard/config.json`.
 
 ## Turning the warnings off
 
-Past the warn level (60% by default) the guard tells the agent to conserve quota: no parallel subagents, a cheaper model. If you do not want that, run `aug warnings off` (or set `"warnings": false` in `config.json`). It applies to every provider, and the stop at your limits works exactly as before. The desktop app may still ask the agent to refresh an old reading, because the stop depends on it. A project with the cloud budget keeps its own copy of the setting: run `cloud install` there again and commit.
+Past the warn level (60% by default) the guard tells the agent to conserve quota: no parallel subagents, a cheaper model. If you do not want that, run `aug warnings off` (or set `"warnings": false` in `config.json`). It applies to every provider, and the stop at your limits works exactly as before. The desktop app may still ask the agent to refresh an old reading, because the stop depends on it. A project with the cloud budget keeps its own copy of the setting: run `cloud install` there again and commit. The setting of whoever runs `cloud install` wins, so a value edited into `budget.json` by hand is replaced.
 
 ## Switching it off (urgent work)
 
@@ -91,7 +91,7 @@ python src/aug.py cloud install path/to/your/project                 # defaults:
 python src/aug.py cloud install . --tool-calls 200 --minutes 90      # your own limits
 ```
 
-Both commands refuse a project whose `.claude` files or folders are links, and change nothing. Then commit and push the project's `.claude/` folder. The guard warns at 80% of the budget, then refuses further tools. You can still type, and plain git commands still run so you can save work: `status`, `diff`, `log`, `add`, `commit -m "one line"` and `push` to `origin`, one at a time, with no shell characters, and no wildcards or braces outside quotes. "Active minutes" is the time between tool calls and prompts; a longer pause counts as 5 minutes. Remove it with `python src/aug.py cloud uninstall path/to/your/project`.
+Both commands refuse a project whose `.claude` files or folders are links, and change nothing. Then commit and push the project's `.claude/` folder. The guard warns at 80% of the budget (unless warnings are off), then refuses further tools. You can still type, and plain git commands still run so you can save work: `status`, `diff`, `log`, `add`, `commit -m "one line"` and `push` to `origin`, one at a time, with no shell characters, and no wildcards or braces outside quotes. "Active minutes" is the time between tool calls and prompts; a longer pause counts as 5 minutes. Remove it with `python src/aug.py cloud uninstall path/to/your/project`.
 
 Know the limits: this is **not your plan usage**; several sessions can still use up your week; it covers only repositories where you added it, in sessions with that one repository; a paused or resumed session keeps its count only while its machine keeps the temporary files; it is a guardrail, not a security boundary. `aug off` and the local override file do not reach the cloud: set `AGENTS_USAGE_GUARD_OFF=1` in the cloud environment instead. The hook uses a POSIX shell, so a collaborator on Windows without Git Bash may see a harmless hook error. Ordinary claude.ai chat cannot be stopped.
 

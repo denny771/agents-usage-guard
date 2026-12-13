@@ -353,6 +353,12 @@ class WarningsOffTests(InProcess):
         self.assertIn("warnings: off", self.aug("doctor")[1])
         self.assertFalse(json.loads(self.aug("usage", env=self.usage_env(1, 1))[1])["warnings"])
 
+    def test_unknown_usage_still_reports_the_setting(self):
+        for value, expected in (("on", "unknown"), ("off", "unknown (warnings off)")):
+            self.aug("warnings", value)
+            with mock.patch.object(provider, "get_usage", return_value=None):
+                self.assertEqual(self.aug("usage")[1].strip(), expected)
+
     def test_unwritable_config_is_reported(self):
         with mock.patch.object(core, "write_json_atomic", return_value=False):
             self.assertEqual(self.aug("warnings", "off")[0], 1)
