@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Usage guard</title>
+<style nonce="__NONCE__">
+:root{--bg:#f6f6f4;--card:#fff;--text:#1d1d1b;--dim:#5c5c57;--line:#d9d9d3;--accent:#1b5fc1;--good:#1c6b34;--warn:#8a5300;--bad:#a8231c;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--card:#1f1f1d;--text:#eeeee8;--dim:#aaaaa2;--line:#3a3a36;--accent:#7fb0ff;--good:#78d492;--warn:#f0b357;--bad:#ff8d85}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:46rem;margin:0 auto;padding:1rem}
+h1{font-size:1.4rem}h2{font-size:1.15rem;margin:0 0 .5rem}h2.name{text-transform:capitalize}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem;margin:0 0 1rem}
+button,input[type=number]{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:2.75rem;padding:.4rem .9rem}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+button.danger{border-color:var(--bad);color:var(--bad)}
+input[type=number]{width:6.5rem}
+input[type=checkbox]{width:1.2rem;height:1.2rem;vertical-align:middle;margin-right:.5rem}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+label{display:inline-block;margin:0 1rem .5rem 0}
+.row{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
+.dim{color:var(--dim);font-size:.9rem}
+.verdict{font-weight:600}
+.protected{color:var(--good)}.warn,.partial,.off{color:var(--warn)}.unprotected,.stopped{color:var(--bad)}
+.bar{position:relative;height:.9rem;border:1px solid var(--line);border-radius:5px;margin:.25rem 0}
+.fill{position:absolute;top:0;bottom:0;left:0;background:var(--accent)}
+.mark{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px}
+.mark.warnmark{background:var(--warn)}.mark.stopmark{background:var(--bad)}
+.places{border-color:var(--bad)}
+li{overflow-wrap:anywhere}
+#message{min-height:1.5rem;font-weight:600}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z"/></svg> Usage guard</h1>
+<p id="message" role="status"></p>
+<div id="app" hidden>
+<section>
+  <div class="row"><span id="guardText" class="verdict"></span><button id="guardButton" type="button"></button></div>
+  <label><input type="checkbox" id="warnings">Usage warnings (the stop always stays)</label>
+  <div class="dim">Projects with the cloud budget keep their own warnings setting: run <code>cloud install</code> there again.</div>
+</section>
+<section class="places">
+  <h2>Unprotected places</h2>
+  <ul>
+    <li>Claude desktop app: often no usage data, so calls are allowed (issue #31).</li>
+    <li>Cloud sessions: a per-session cap only, not a percentage stop (issue #32).</li>
+    <li>claude.ai web chat: cannot be stopped (issue #33).</li>
+  </ul>
+</section>
+<div id="providers"></div>
+<section>
+  <h2>Health</h2>
+  <button id="healthButton" type="button">Check again</button>
+  <ul id="health"></ul>
+</section>
+<section>
+  <h2>Uninstall</h2>
+  <div class="row" id="uninstallButtons"></div>
+  <label><input type="checkbox" id="purge">Also delete all settings and state files</label>
+  <div id="preview" hidden>
+    <ul id="previewList"></ul>
+    <div class="row"><button id="confirmButton" class="danger" type="button">Confirm uninstall</button><button id="cancelButton" type="button">Cancel</button></div>
+  </div>
+</section>
+<section class="dim">
+  <p>This page protects against mistakes and other web pages, not against software on this computer: a program running as you, including a coding agent, can read the token file and change these settings.</p>
+  <p>The dashboard stops itself after 15 idle minutes. There is no timed pause yet.</p>
+  <button id="stopButton" type="button">Stop the dashboard</button>
+</section>
+</div>
+</main>
+<script nonce="__NONCE__">
+"use strict";
+const $ = id => document.getElementById(id);
+const cards = {};
+let token = "", timer = 0, pending = null, guardOn = true, gone = false;
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+const say = text => { $("message").textContent = text; };
+
+function stopped(text) {
+  gone = true;
+  clearTimeout(timer);
+  $("app").hidden = true;
+  say(text);
+}
+
+async function api(path, body) {
+  const options = {headers: {"X-AUG-Token": token}};
+  if (body !== undefined) {
+    options.method = "POST";
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  let reply;
+  try { reply = await fetch(path, options); }
+  catch (e) { stopped("The dashboard is not running. Run `aug dashboard` again."); throw e; }
+  const data = await reply.json();
+  if (!reply.ok) {
+    if (reply.status === 401 || reply.status === 503) stopped(data.error + " Run `aug dashboard` again.");
+    else say(data.error);
+    throw new Error(data.error);
+  }
+  return data;
+}
+
+function age(s) {
+  if (s === null) return "";
+  return s >= 3600 ? Math.floor(s / 3600) + " h old" : Math.floor(s / 60) + " min old";
+}
+
+function mark(value, cls, label) {
+  const m = el("span", undefined, "mark " + cls);
+  m.style.left = value + "%";
+  m.title = label + " at " + value + "%";
+  return m;
+}
+
+function makeCard(p) {
+  const card = el("section"), view = el("div"), form = el("form"), inputs = {};
+  const enabled = el("input");
+  enabled.type = "checkbox";
+  enabled.onchange = () => save({agents: {[p.name]: {enabled: enabled.checked}}});
+  const enabledLabel = el("label");
+  enabledLabel.append(enabled, "Guard " + p.name);
+  form.append(enabledLabel);
+  const row = el("div", undefined, "row");
+  for (const [key, text] of [["stop_5h", "Stop, 5-hour %"], ["stop_7d", "Stop, weekly %"], ["warn_5h", "Warn, 5-hour %"], ["warn_7d", "Warn, weekly %"]]) {
+    const input = el("input");
+    input.type = "number"; input.min = 1; input.max = 100; input.step = "any"; input.required = true;
+    input.oninput = () => { input.dataset.edited = "1"; };
+    const label = el("label", text + " ");
+    label.append(input);
+    row.append(label);
+    inputs[key] = input;
+  }
+  const button = el("button", "Save limits");
+  row.append(button);
+  const note = el("div", "This version of the guard uses one warn level for both windows: the separate warn values are saved but not used yet.", "dim");
+  form.append(row, note);
+  form.onsubmit = event => {
+    event.preventDefault();
+    const values = {};
+    for (const key in inputs) {
+      if (inputs[key].dataset.edited) values[key] = Number(inputs[key].value);
+    }
+    if (!Object.keys(values).length) return say("Nothing changed.");
+    save({agents: {[p.name]: values}}).then(() => {
+      for (const key in inputs) delete inputs[key].dataset.edited;
+    }, () => {});
+  };
+  card.append(el("h2", p.name, "name"), view, form);
+  $("providers").append(card);
+  const uninstall = el("button", "Uninstall " + p.name, "danger");
+  uninstall.type = "button";
+  uninstall.disabled = !p.can_uninstall;
+  uninstall.onclick = () => preview(p.name);
+  $("uninstallButtons").prepend(uninstall);
+  return {view, enabled, inputs, note};
+}
+
+function show(s) {
+  guardOn = s.guard.on;
+  $("guardText").textContent = guardOn ? "Guard is on" : "Guard is OFF: " + s.guard.reason;
+  $("guardText").className = "verdict " + (guardOn ? "" : "off");
+  $("guardButton").textContent = guardOn ? "Turn guard off" : "Turn guard on";
+  $("guardButton").disabled = s.guard.locked;
+  $("warnings").checked = s.warnings;
+  for (const p of s.providers) {
+    const c = cards[p.name] || (cards[p.name] = makeCard(p));
+    c.view.replaceChildren(el("p", p.verdict, "verdict " + p.state),
+      el("div", "Hooks " + (p.installed ? "installed" : "not installed") +
+        (p.source ? " · source " + p.source + ", " + age(p.age_seconds) : " · no usage source"), "dim"));
+    for (const w of p.windows) {
+      if (w.pct === null) {
+        c.view.append(el("p", w.label + ": unprotected, no reading", "unprotected"));
+        continue;
+      }
+      const reset = w.resets_at ? ", resets " + new Date(w.resets_at).toLocaleString() : "";
+      const text = w.label + ": " + w.pct + "% (warn " + w.warn + "%, stop " + w.stop + "%)" + reset;
+      const bar = el("div", undefined, "bar");
+      const fill = el("span", undefined, "fill");
+      fill.style.width = Math.min(100, w.pct) + "%";
+      bar.setAttribute("role", "img");
+      bar.setAttribute("aria-label", text);
+      bar.append(fill, mark(w.warn, "warnmark", "warn"), mark(w.stop, "stopmark", "stop"));
+      c.view.append(el("div", text), bar);
+    }
+    c.enabled.checked = p.enabled;
+    c.note.hidden = p.warn_per_window;
+    for (const key in c.inputs) {
+      const input = c.inputs[key];
+      if (!input.dataset.edited && document.activeElement !== input) input.value = p.limits[key];
+    }
+  }
+}
+
+async function refresh() {
+  clearTimeout(timer);
+  if (gone || document.hidden) return;
+  try { show(await api("/api/status")); } catch (e) {}
+  clearTimeout(timer);
+  if (!gone && !document.hidden) timer = setTimeout(refresh, 5000);
+}
+
+async function save(body) {
+  say("");
+  try { show(await api("/api/config", body)); }
+  catch (e) { refresh(); throw e; }
+  say("Saved.");
+}
+
+async function loadHealth() {
+  const data = await api("/api/health");
+  $("health").replaceChildren(...data.checks.map(c =>
+    el("li", "[" + c.level + "] " + c.text + (c.fix ? " Fix: " + c.fix : ""))));
+}
+
+async function preview(agent) {
+  say("");
+  $("preview").hidden = true;
+  const purge = $("purge").checked;
+  const data = await api("/api/uninstall/preview", {agent, purge});
+  pending = {agent, purge, confirm: data.confirm};
+  const lines = data.removes.length ? data.removes.map(t => "Remove: " + t) : ["Nothing of ours was found."];
+  $("previewList").replaceChildren(...lines.concat(data.keeps).map(t => el("li", t)));
+  $("preview").hidden = false;
+}
+
+$("guardButton").onclick = async () => { show(await api("/api/guard", {on: !guardOn})); };
+$("warnings").onchange = () => save({warnings: $("warnings").checked}).catch(() => {});
+$("healthButton").onclick = loadHealth;
+$("purge").onchange = $("cancelButton").onclick = () => { $("preview").hidden = true; pending = null; };
+$("confirmButton").onclick = async () => {
+  const body = pending;
+  pending = null;
+  $("preview").hidden = true;
+  if (!body) return;
+  const data = await api("/api/uninstall", body);
+  if (body.purge) stopped("Uninstalled. " + data.lines.join(". "));
+  else { say(data.lines.join(". ")); refresh(); loadHealth(); }
+};
+const every = el("button", "Uninstall everything", "danger");
+every.type = "button";
+every.onclick = () => preview("all");
+$("uninstallButtons").append(every);
+$("stopButton").onclick = async () => { await api("/api/stop", {}); stopped("The dashboard is stopped."); };
+document.addEventListener("visibilitychange", refresh);
+
+async function start() {
+  // The one-time code is after "#", which the browser never sends to a server.
+  const code = new URLSearchParams(location.hash.slice(1)).get("c");
+  history.replaceState(null, "", "/");
+  token = sessionStorage.getItem("aug") || "";
+  if (code) {
+    try {
+      token = (await api("/api/session", {code})).token;
+      sessionStorage.setItem("aug", token);
+    } catch (e) { return; }
+  }
+  if (!token) return stopped("Open the dashboard with `aug dashboard`.");
+  gone = false;
+  $("app").hidden = false;
+  say("");
+  await refresh();
+  if (!gone) loadHealth();
+}
+addEventListener("hashchange", start);
+start();
+</script>
+</body>
+</html>

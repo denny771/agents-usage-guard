@@ -1,10 +1,18 @@
-# Dashboard spec (planned for v0.3)
+# Dashboard spec (v0.3)
 
-A small local control panel started by `aug dashboard`. It is optional: everything it does is also available from the CLI, and the hooks never depend on it.
+A small local control panel started by `aug dashboard`. The server, page and tests exist (`dashboard.py`, `data/dashboard.html`, `tests/test_dashboard.py`); the CLI command is not wired yet. It is optional: everything it does is also available from the CLI, and the hooks never depend on it.
+
+## On/off switch (owner requirement: it must not load laptops)
+
+- **OFF by default.** Top-level config key `dashboard_enabled`; only a literal `true` turns it on.
+- The server refuses to start while off. A running server checks every 2 s and on every request, and stops when switched off.
+- No autostart, no worker threads, stops after 15 idle minutes.
+- API for the CLI: `dashboard.set_enabled(bool) -> bool`, `dashboard.is_enabled() -> bool`, `dashboard.serve(open_browser=True) -> exit code`.
 
 ## What it shows and controls
 
-- **Master switch:** guard on/off, and "pause for N minutes" (timer, then back on).
+- **Master switch:** guard on/off (the override files, like `aug on` / `aug off`).
+- **Not built: "pause for N minutes".** The hooks only check that the override file exists, so a timed pause would depend on the dashboard still running to remove it. It needs an expiry that `core.override_reason()` honours.
 - **One card per provider** (Claude now; Codex later; each provider may have different data):
   - Usage bars for the 5-hour and weekly windows, with the warn and stop marks drawn on the bar, the percentage, reset time, source name and how old the reading is.
   - One shared warnings on/off switch (`warnings`); it never changes the stop.
@@ -29,10 +37,16 @@ Calm, beautiful and fast: one HTML file with inline CSS and a little vanilla JS,
 - Reject any request whose `Host` is not the loopback name and port we bound (DNS rebinding).
 - A random per-launch token is required on every API call, sent in a header, never in a URL; the token file has owner-only permissions.
 - Reject requests with a foreign `Origin`. No CORS. State changes only via POST/PUT with a JSON content type.
-- Validate and clamp every input (numbers 1 to 100, known provider names only); atomic config writes; never execute request data; no path parameters.
+- Validate every input (numbers 1 to 100, known provider names only; anything else is rejected, not adjusted); atomic config writes; never execute request data; no path parameters. A config.json that is not valid JSON is never overwritten.
 - Uninstall requires a confirm token returned by a preview call.
 - Tests: rebinding, cross-origin POST, missing/wrong token, path traversal, oversized body.
 - Known limit, state it in the UI help: software on the same machine, including a coding agent, can read the token file and call the API. The dashboard protects against mistakes and web pages, not against local software.
+
+## How the page gets the token
+
+`aug dashboard` opens `http://127.0.0.1:PORT/#c=CODE`. A browser never sends the part after `#`, so the code reaches only the page's script, which removes it from the address bar and POSTs it to `/api/session` for the token. The code works once and expires after 2 minutes. `/api/session` is the only API call without the token header; Host, Origin, JSON and size checks still apply. The token is kept in `sessionStorage`. It is not put in the served page, because anyone who can GET `/` (including other users of the machine) would then have it. A second `aug dashboard` asks the running server for a new code.
+
+On Windows the token file's owner-only protection is what the user profile folder gives it (`0600` has no effect there).
 
 ## Per-provider extension
 
