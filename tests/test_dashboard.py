@@ -271,6 +271,42 @@ class LifeTests(Base):
             self.assertEqual(mode, 0o600)
         self.assertFalse(os.path.exists(os.path.join(self.state, "dashboard_open.html")))
 
+    def test_dripping_listener_cannot_hold_the_launch(self):
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(16)
+        self.addCleanup(listener.close)
+        done = threading.Event()
+        self.addCleanup(done.set)
+
+        def drip(client):
+            try:
+                client.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n")
+                while not done.wait(0.5):
+                    client.sendall(b" ")
+            except OSError:
+                pass
+            finally:
+                client.close()
+
+        def serve():
+            try:
+                while True:
+                    threading.Thread(target=drip, args=(listener.accept()[0],), daemon=True).start()
+            except OSError:
+                pass
+
+        threading.Thread(target=serve, daemon=True).start()
+        start = time.monotonic()
+        self.assertIsNone(self.ask(listener))
+        self.assertLess(time.monotonic() - start, 10)
+
+    def ask(self, listener):
+        try:
+            return dashboard._ask_for_code(listener.getsockname()[1], "stale-value-for-this-test")
+        except Exception:
+            return None                     # _running_url treats any failure as no dashboard
+
     def test_other_listener_on_a_stale_port_gets_no_token_and_is_not_believed(self):
         seen = []
 

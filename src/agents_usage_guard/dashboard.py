@@ -1,6 +1,6 @@
 """Local dashboard: a small web server on 127.0.0.1. OFF by default, never imported by the hooks.
 
-It only runs while someone uses it: no autostart, no worker threads, one loop that wakes once a second,
+It only runs while someone uses it: no autostart, no background threads, one loop that wakes once a second,
 stops after IDLE_SECONDS without use (status polls do not count), and stops soon after it is switched off.
 
 How the page gets the API token: the token is never part of the page or of a URL sent to the server.
@@ -744,15 +744,27 @@ def _remove_own_files(server):
         _remove(p)
 
 
+def _cut(sock):
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass                                # already closed
+
+
 def _ask_for_code(port, token):
     """A launch code from the dashboard on this port, or None if it cannot prove it knows the token."""
     nonce = secrets.token_urlsafe(24)
     conn = HTTPConnection(HOST, port, timeout=2)
+    cut = None
     try:
         try:
             conn.connect()
         except OSError:
             return None                     # nothing is listening
+        # the socket timeout is per read: a listener that drips its reply would otherwise hold us for good
+        cut = threading.Timer(2, _cut, (conn.sock,))
+        cut.daemon = True
+        cut.start()
         conn.request("POST", "/api/launch", headers={"Content-Type": "application/json"},
                      body=json.dumps({"nonce": nonce, "proof": _proof(token, "ask", port, nonce)}))
         reply = conn.getresponse()
@@ -761,6 +773,8 @@ def _ask_for_code(port, token):
         data = json.loads(reply.read(MAX_BODY))
         code, proof = data["code"], data["proof"]
     finally:
+        if cut:
+            cut.cancel()
         conn.close()
     if not (isinstance(code, str) and URL_SAFE.fullmatch(code) and isinstance(proof, str)):
         return None
