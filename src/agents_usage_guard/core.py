@@ -12,7 +12,7 @@ ENV_FAKE = "AGENTS_USAGE_GUARD_FAKE"
 LEGACY_ENV_OFF = "CLAUDE_GUARD_OFF"     # 0.x alias, from the first prototype
 LEGACY_ENV_FAKE = "USAGE_GUARD_FAKE"    # 0.x alias, tests only
 
-DEFAULT_AGENT = {"enabled": True, "stop_5h": 80, "stop_7d": 85, "warn": 60}
+DEFAULT_AGENT = {"enabled": True, "stop_5h": 80, "stop_7d": 85, "warn_5h": 60, "warn_7d": 60}
 AGENTS = ("claude",)
 
 
@@ -111,11 +111,13 @@ def load_config():
     raw_agents = raw.get("agents") if isinstance(raw.get("agents"), dict) else {}
     for name in AGENTS:
         a = raw_agents.get(name) if isinstance(raw_agents.get(name), dict) else {}
+        both = _pct(a.get("warn"), None)      # old single key: fallback for both windows
         cfg["agents"][name] = {
             "enabled": a.get("enabled") is not False,
             "stop_5h": _pct(a.get("stop_5h"), DEFAULT_AGENT["stop_5h"]),
             "stop_7d": _pct(a.get("stop_7d"), DEFAULT_AGENT["stop_7d"]),
-            "warn": _pct(a.get("warn"), DEFAULT_AGENT["warn"]),
+            "warn_5h": _pct(a.get("warn_5h"), both or DEFAULT_AGENT["warn_5h"]),
+            "warn_7d": _pct(a.get("warn_7d"), both or DEFAULT_AGENT["warn_7d"]),
             "warnings": cfg["warnings"],      # copied here so evaluate() covers every agent
         }
     return cfg
@@ -135,9 +137,10 @@ def config_warnings():
     for name, a in (raw.get("agents") or {}).items():
         if not isinstance(a, dict):
             continue
-        for key in ("stop_5h", "stop_7d", "warn"):
+        for key in ("stop_5h", "stop_7d", "warn", "warn_5h", "warn_7d"):
             if key in a and _pct(a[key], None) is None:
-                out.append(f"agents.{name}.{key} must be a number from 1 to 100 (default is used)")
+                fallback = "`warn` or the default" if key in ("warn_5h", "warn_7d") else "default"
+                out.append(f"agents.{name}.{key} must be a number from 1 to 100 ({fallback} is used)")
     return out
 
 
@@ -187,7 +190,8 @@ def evaluate(usage, agent_cfg):
                     f"resets {fmt_reset(usage.get('seven_day_resets_at'))}")
     if over:
         return "stop", over
-    if agent_cfg.get("warnings", True) and any(p is not None and p >= agent_cfg["warn"] for p in (five, seven)):
+    if agent_cfg.get("warnings", True) and any(
+            p is not None and p >= agent_cfg[key] for p, key in ((five, "warn_5h"), (seven, "warn_7d"))):
         f = "?" if five is None else f"{five:g}"
         s = "?" if seven is None else f"{seven:g}"
         return "warn", [f"5-hour {f}%, weekly {s}%"]

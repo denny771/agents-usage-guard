@@ -39,4 +39,4 @@ With `LOCALAPPDATA` redirected, the `python` launcher stub (WindowsApps) can no 
 
 ## Warnings
 
-Adapters take the level from `core.evaluate` and never compare usage with `warn` themselves, so the shared `warnings` setting covers every provider. A provider that warns somewhere `core` cannot reach (the cloud budget script) must read the same setting. The stop must never depend on it.
+Adapters take the level from `core.evaluate` and never compare usage with `warn_5h` or `warn_7d` themselves, so the shared `warnings` setting covers every provider. A provider that warns somewhere `core` cannot reach (the cloud budget script) must read the same setting. The stop must never depend on it.
