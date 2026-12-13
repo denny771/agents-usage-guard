@@ -44,6 +44,13 @@ Choices made (change them if real files disagree):
 
 Still to check with a Codex subscription (CLI, desktop app, IDE): the folder layout; the field names on a real `token_count` line; whether `window_minutes` is exactly 300 and 10080; whether `limit_id` appears; what Free, Business and Enterprise send; whether recent files are ever compressed; whether a resumed or forked session copies old `token_count` lines under new timestamps; and whether the percentages match `/status`.
 
+### Cross-check with similar projects (public pages, 2026-12-13, page summaries; no code copied; all still **unverified**)
+
+- [vickingur/usage-guard](https://github.com/vickingur/usage-guard) (`guardlib.py`) agrees on: `sessions` under `CODEX_HOME` or `~/.codex`, the 512 KB tail, `token_count` with `payload.rate_limits`, `primary` / `secondary`, `used_percent`, `resets_at` as an absolute time, and exactly 300 and 10080 minutes. It differs: it reads any `*.jsonl` (8 newest), ignores `limit_id`, and stamps readings with the file time.
+- [Hiosdra/codex-usage-guard](https://github.com/Hiosdra/codex-usage-guard/blob/master/docs/codex-integration.md) falls back to `$CODEX_HOME/sessions`. It also accepts the camelCase `rateLimits` there, treats a `secondary` window of 3 to 10 days as weekly, and describes Plus/Pro as having an approximately seven-day window (so there may be no 5-hour one). Not adopted: camelCase and the range mean unknown here until a real file shows them. Its doc says it was checked against `codex-cli 0.145.0` (22 July 2026).
+- [agent-layer-mcp/usage-guard](https://github.com/agent-layer-mcp/usage-guard) uses session logs only to backfill history; its page gives no file shape.
+- claude-ration: no page found (it is described in PLAN.md as a Claude tool).
+
 ## Open questions
 
 Do the Codex desktop app and IDE extension run command hooks (docs unclear for the IDE)? Is hook behavior on Windows as documented? Exact current field names.
