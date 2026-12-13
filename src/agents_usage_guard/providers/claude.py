@@ -305,8 +305,8 @@ def _fake():
         return True, None
 
 
-def get_usage(cfg=None, now=None):
-    """Merged usage dict, or None for unknown. Never raises."""
+def get_usage(cfg=None, now=None, store=True):
+    """Merged usage dict, or None for unknown. Never raises. store=False leaves the cache unwritten."""
     try:
         is_fake, fake = _fake()
         if is_fake:
@@ -333,7 +333,8 @@ def get_usage(cfg=None, now=None):
 
         rs = [usable(r, now, fresh) for _, r in candidates(cfg, now) if r]
         data = merge([r for r in rs if r])
-        core.write_json_atomic(core.path("cache.json"), {"claude": {"fetched_at": now, "org": org, "data": data}})
+        if store:
+            core.write_json_atomic(core.path("cache.json"), {"claude": {"fetched_at": now, "org": org, "data": data}})
         return data
     except Exception:
         return None

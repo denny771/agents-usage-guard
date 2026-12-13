@@ -67,6 +67,7 @@ Run `python ~/.agents-usage-guard/app/aug.py <command>` (alias it to `aug` if yo
 | `status` | switch state, thresholds, current usage, source and age |
 | `usage` | usage as JSON, or `unknown` |
 | `off` / `on` | turn the guard off (creates an override file) / on again |
+| `dashboard on` / `dashboard off` | allow or stop the local web page (off by default); `dashboard` then opens it |
 | `set claude 5h 70` | change a threshold (`5h`, `7d`, `warn`); also `enabled on\|off` |
 | `warnings off` / `warnings on` | stop or resume the usage warnings, for every provider; the hard stop is not affected |
 | `install` / `uninstall [--purge]` | add or remove the hooks |

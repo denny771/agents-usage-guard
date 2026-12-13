@@ -244,6 +244,18 @@ def cmd_doctor(args):
     return 0
 
 
+def cmd_dashboard(args):
+    from . import dashboard      # only here: the hooks must never pay for the web server
+    if args.action == "open":
+        return dashboard.serve()
+    if not dashboard.set_enabled(args.action == "on"):
+        print("Could not change config.json (is it valid JSON?).", file=sys.stderr)
+        return 1
+    print("dashboard = on. Run `aug dashboard` to open it." if args.action == "on"
+          else "dashboard = off. A running one stops within a few seconds.")
+    return 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="aug", description="agents-usage-guard: hard stop for coding agents at a usage %")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -259,6 +271,9 @@ def build_parser():
     w = sub.add_parser("warnings", help="usage warnings on or off, for every agent (the stop always stays)")
     w.add_argument("value", choices=("on", "off"))
     w.set_defaults(fn=cmd_warnings)
+    d = sub.add_parser("dashboard", help="local web page for the settings; off until you turn it on")
+    d.add_argument("action", nargs="?", default="open", choices=("open", "on", "off"))
+    d.set_defaults(fn=cmd_dashboard)
     i = sub.add_parser("install", help="install hooks for an agent")
     i.add_argument("agent", nargs="?", default="claude", choices=core.AGENTS)
     i.add_argument("--statusline", action="store_true", help="also set the status line (if you have none)")
