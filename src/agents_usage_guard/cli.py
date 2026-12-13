@@ -22,7 +22,9 @@ def cmd_usage(args):
     if not u:
         print("unknown")
         return 0
-    print(json.dumps({k: v for k, v in u.items() if k != "observed_at"}))
+    out = {k: v for k, v in u.items() if k != "observed_at"}
+    out["warnings"] = core.load_config()["warnings"]      # the bundled skill reads this
+    print(json.dumps(out))
     return 0
 
 
@@ -42,11 +44,13 @@ def cmd_status(args):
         print("guard: OFF (disabled in config)")
     else:
         print("guard: ON")
+    print("warnings: " + ("on" if cfg["warnings"] else "off (the stop limits still apply)"))
     settings = _read_settings()
     for name, a in cfg["agents"].items():
         installed = bool(settings and [c for _, c in adapter.installed_commands(settings) if adapter.HOOK_MARK in c])
         print(f"\n{name}: {'enabled' if a['enabled'] else 'disabled'}, hooks {'installed' if installed else 'NOT installed'}")
-        print(f"  stop at 5h >= {a['stop_5h']:g}%, 7d >= {a['stop_7d']:g}%; warn at {a['warn']:g}%")
+        print(f"  stop at 5h >= {a['stop_5h']:g}%, 7d >= {a['stop_7d']:g}%; warn at {a['warn']:g}%"
+              + ("" if cfg["warnings"] else " (warnings off)"))
         u = provider.get_usage(cfg)
         if not u:
             print("  usage: unknown (every call is allowed). Run `doctor` to see why.")
@@ -98,14 +102,33 @@ def cmd_set(args):
             print("Value must be a number from 1 to 100.", file=sys.stderr)
             return 2
         value = int(value) if value == int(value) else value
-    p = core.path("config.json")
-    raw = core.read_json(p)
-    raw = raw if isinstance(raw, dict) else core.default_config_dict()
+    raw = _raw_config()
     raw.setdefault("agents", {}).setdefault(args.agent, dict(core.DEFAULT_AGENT))[key] = value
-    if not core.write_json_atomic(p, raw):
-        print("Could not write config.json.", file=sys.stderr)
+    if not _save_config(raw):
         return 1
     print(f"{args.agent}.{key} = {value}")
+    return 0
+
+
+def _raw_config():
+    raw = core.read_json(core.path("config.json"))
+    return raw if isinstance(raw, dict) else core.default_config_dict()
+
+
+def _save_config(raw):
+    if core.write_json_atomic(core.path("config.json"), raw):
+        return True
+    print("Could not write config.json.", file=sys.stderr)
+    return False
+
+
+def cmd_warnings(args):
+    raw = _raw_config()
+    raw["warnings"] = args.value == "on"
+    if not _save_config(raw):
+        return 1
+    print(f"warnings = {args.value}" + ("" if raw["warnings"] else " (the stop limits still apply)"))
+    print("Projects with the cloud budget keep their own copy: run `cloud install` there again and commit.")
     return 0
 
 
@@ -165,6 +188,8 @@ def cmd_doctor(args):
         line("fail", f"state dir not writable: {core.state_dir()}")
     for w in core.config_warnings():
         line("warn", w)
+    if not cfg["warnings"]:
+        line("ok", "warnings: off (the stop limits still apply)")
     reason = core.override_reason()
     line("warn" if reason else "ok", f"switch: OFF via {reason}" if reason else "switch: guard is ON")
     line("ok" if os.path.exists(installer.aug_script()) else "warn", f"app installed at {installer.app_dir()}")
@@ -230,6 +255,9 @@ def build_parser():
     s.add_argument("key", choices=sorted(KEYS))
     s.add_argument("value")
     s.set_defaults(fn=cmd_set)
+    w = sub.add_parser("warnings", help="usage warnings on or off, for every agent (the stop always stays)")
+    w.add_argument("value", choices=("on", "off"))
+    w.set_defaults(fn=cmd_warnings)
     i = sub.add_parser("install", help="install hooks for an agent")
     i.add_argument("agent", nargs="?", default="claude", choices=core.AGENTS)
     i.add_argument("--statusline", action="store_true", help="also set the status line (if you have none)")

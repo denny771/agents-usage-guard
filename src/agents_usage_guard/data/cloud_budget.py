@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 
-DEFAULTS = {"max_tool_calls": 100, "max_minutes": 60, "warn_percent": 80}
+DEFAULTS = {"max_tool_calls": 100, "max_minutes": 60, "warn_percent": 80, "warnings": True}
 IDLE_CAP = 300          # "active minutes": the time between hook calls, but a longer gap counts as this much
 HERE = os.path.dirname(os.path.abspath(__file__))
 # After the limit a few plain git commands still run, so finished work can be saved. This is an allow list:
@@ -65,6 +65,8 @@ def config():
             value = raw.get(key)
             if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
                 cfg[key] = value
+        if raw.get("warnings") is False:      # copied from `aug warnings off` by cloud install
+            cfg["warnings"] = False
     except Exception:
         pass
     return cfg
@@ -118,7 +120,7 @@ def decide(mode, payload, cfg, calls, minutes):
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                        "permissionDecisionReason": message + how}}
     share = max(calls / cfg["max_tool_calls"], minutes / cfg["max_minutes"]) * 100
-    if share >= cfg["warn_percent"] and (mode == "prompt" or payload.get("tool_name") in ("Agent", "Task")):
+    if cfg.get("warnings", True) and share >= cfg["warn_percent"] and (mode == "prompt" or payload.get("tool_name") in ("Agent", "Task")):
         note = ("Usage guard: this cloud session is near its budget (%s). Keep the work focused, avoid "
                 "subagents, and commit what is done." % used)
         return {"hookSpecificOutput": {

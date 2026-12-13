@@ -103,6 +103,7 @@ def load_config():
     cfg = {
         "version": 1,
         "enabled": raw.get("enabled") is not False,
+        "warnings": raw.get("warnings") is not False,      # one setting for every agent; the stop ignores it
         "cache_seconds": _seconds(raw.get("cache_seconds"), 60, 0, 3600),
         "fresh_seconds": _seconds(raw.get("fresh_seconds"), 600, 30, 86400),
         "agents": {},
@@ -115,6 +116,7 @@ def load_config():
             "stop_5h": _pct(a.get("stop_5h"), DEFAULT_AGENT["stop_5h"]),
             "stop_7d": _pct(a.get("stop_7d"), DEFAULT_AGENT["stop_7d"]),
             "warn": _pct(a.get("warn"), DEFAULT_AGENT["warn"]),
+            "warnings": cfg["warnings"],      # copied here so evaluate() covers every agent
         }
     return cfg
 
@@ -128,6 +130,8 @@ def config_warnings():
     if not isinstance(raw, dict):
         return ["config.json is not valid JSON (defaults are in use)"]
     out = []
+    if "warnings" in raw and not isinstance(raw["warnings"], bool):
+        out.append("warnings must be true or false (warnings stay on)")
     for name, a in (raw.get("agents") or {}).items():
         if not isinstance(a, dict):
             continue
@@ -138,7 +142,7 @@ def config_warnings():
 
 
 def default_config_dict():
-    return {"version": 1, "enabled": True, "cache_seconds": 60, "fresh_seconds": 600,
+    return {"version": 1, "enabled": True, "warnings": True, "cache_seconds": 60, "fresh_seconds": 600,
             "agents": {n: dict(DEFAULT_AGENT) for n in AGENTS}}
 
 
@@ -183,7 +187,7 @@ def evaluate(usage, agent_cfg):
                     f"resets {fmt_reset(usage.get('seven_day_resets_at'))}")
     if over:
         return "stop", over
-    if any(p is not None and p >= agent_cfg["warn"] for p in (five, seven)):
+    if agent_cfg.get("warnings", True) and any(p is not None and p >= agent_cfg["warn"] for p in (five, seven)):
         f = "?" if five is None else f"{five:g}"
         s = "?" if seven is None else f"{seven:g}"
         return "warn", [f"5-hour {f}%, weekly {s}%"]

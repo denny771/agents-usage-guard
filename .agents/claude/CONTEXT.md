@@ -16,6 +16,7 @@ Facts are marked V (verified on a real install, 2026-12-06, Windows 11, Claude d
 - Block a tool: `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"..."}}`. (U)
 - Stop the whole turn: `{"continue":false,"stopReason":"..."}`. Docs say it does not block a tool call by itself, so send it together with the deny. How the two interact is not documented. V 2026-12-12 in the desktop app: the tool call was refused and the turn stopped.
 - Warn: `systemMessage` (to the user) plus `hookSpecificOutput.additionalContext` (to Claude). (U)
+- The shared `warnings` setting turns this off (core returns `ok` instead of `warn`); the cloud budget script reads its own copy from `budget.json`. The block and deny outputs are unaffected.
 - Exit code 2 blocks. See CONVENTIONS: never let a hook exit 2 by accident. (V for the missing-script case)
 
 ## Usage sources (best first)

@@ -7,6 +7,7 @@ A small local control panel started by `aug dashboard`. It is optional: everythi
 - **Master switch:** guard on/off, and "pause for N minutes" (timer, then back on).
 - **One card per provider** (Claude now; Codex later; each provider may have different data):
   - Usage bars for the 5-hour and weekly windows, with the warn and stop marks drawn on the bar, the percentage, reset time, source name and how old the reading is.
+  - One shared warnings on/off switch (`warnings`); it never changes the stop.
   - **Separate** stop (and later warn) inputs for 5-hour and weekly. Per-provider enable/disable.
   - Hook status (installed or not) and a plain-language verdict: "protected", "blind: no live usage source", "off".
 - **Health panel:** the same checks as `aug doctor`, in plain words, with the fix for each.

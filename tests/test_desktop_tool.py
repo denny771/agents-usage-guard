@@ -169,6 +169,15 @@ class DesktopToolTests(InProcess):
         self.assertEqual(stop["decision"], "block")
         self.assertNotIn("hookSpecificOutput", stop)
 
+    def test_warnings_off_still_asks_for_a_fresh_reading(self):
+        self.write(os.path.join(self.state, "config.json"), {"warnings": False})
+        provider.save_tool_reading(plan(70, 1), now=time.time() - 3600)
+        out = self.run_hook("prompt", {}, env=DESKTOP)
+        self.assertNotIn("systemMessage", out)
+        note = out["hookSpecificOutput"]["additionalContext"]
+        self.assertIn(adapter.USAGE_TOOL, note)
+        self.assertNotIn("Conserve quota", note)
+
     def test_install_adds_the_posttool_hook(self):
         settings = {}
         adapter.add_hooks(settings, "python", "/x/aug.py")

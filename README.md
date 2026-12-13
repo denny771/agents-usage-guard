@@ -68,10 +68,15 @@ Run `python ~/.agents-usage-guard/app/aug.py <command>` (alias it to `aug` if yo
 | `usage` | usage as JSON, or `unknown` |
 | `off` / `on` | turn the guard off (creates an override file) / on again |
 | `set claude 5h 70` | change a threshold (`5h`, `7d`, `warn`); also `enabled on\|off` |
+| `warnings off` / `warnings on` | stop or resume the usage warnings, for every provider; the hard stop is not affected |
 | `install` / `uninstall [--purge]` | add or remove the hooks |
 | `doctor` | check the installation and every usage source, and say what is blind |
 
 Settings live in `~/.agents-usage-guard/config.json`.
+
+## Turning the warnings off
+
+Past the warn level (60% by default) the guard tells the agent to conserve quota: no parallel subagents, a cheaper model. If you do not want that, run `aug warnings off` (or set `"warnings": false` in `config.json`). It applies to every provider, and the stop at your limits works exactly as before. The desktop app may still ask the agent to refresh an old reading, because the stop depends on it. A project with the cloud budget keeps its own copy of the setting: run `cloud install` there again and commit.
 
 ## Switching it off (urgent work)
 
