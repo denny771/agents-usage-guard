@@ -31,7 +31,6 @@ Rules that apply to every task: [CONTRIBUTING.md](CONTRIBUTING.md), [`.agents/sh
 | Codex provider: read rate limits from local Codex files | Large | A Codex subscription |
 | Codex adapter: write `~/.codex/hooks.json` (hook trust prompt, Windows command) | Large | A Codex subscription |
 | `aug setup`: one command, plain questions, `--yes`, self-test | Medium | Python |
-| Separate warn levels for the 5-hour and weekly windows (`warn_5h`, `warn_7d`) | Easy | Python |
 
 ## Later
 
