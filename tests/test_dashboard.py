@@ -190,6 +190,31 @@ class LifeTests(Base):
         self.thread.join(5)
         self.assertFalse(self.thread.is_alive())
 
+    def test_status_polling_does_not_keep_it_alive(self):
+        self.enable()
+        server = self.start(IDLE_SECONDS=0.5)
+        deadline = time.monotonic() + 5
+        while self.thread.is_alive() and time.monotonic() < deadline:
+            try:
+                conn = HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+                conn.request("GET", "/api/status", headers={dashboard.TOKEN_HEADER: server.token})
+                conn.getresponse().read()
+                conn.close()
+            except OSError:
+                break
+            time.sleep(0.05)
+        self.thread.join(5)
+        self.assertFalse(self.thread.is_alive())
+
+    @unittest.skipUnless(hasattr(socket, "SO_REUSEPORT"), "no SO_REUSEPORT here")
+    def test_port_is_not_shared_with_a_reuseport_socket(self):
+        self.enable()
+        with socket.socket() as other:
+            other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+            other.bind(("127.0.0.1", self.port))
+            other.listen()
+            self.assertNotEqual(self.start().server_port, self.port)
+
     def test_busy_port_moves_to_the_next(self):
         self.enable()
         with socket.socket() as other:

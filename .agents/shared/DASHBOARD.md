@@ -6,12 +6,12 @@ A small local control panel started by `aug dashboard`. The server, page and tes
 
 - **OFF by default.** Top-level config key `dashboard_enabled`; only a literal `true` turns it on.
 - The server refuses to start while off. A running server checks every 2 s and on every request, and stops when switched off.
-- No autostart, no worker threads, stops after 15 idle minutes.
+- No autostart, no worker threads, stops after 15 idle minutes. The page's status polls do not count as use, so an open tab does not keep it running.
 - API for the CLI: `dashboard.set_enabled(bool) -> bool`, `dashboard.is_enabled() -> bool`, `dashboard.serve(open_browser=True) -> exit code`.
 
 ## What it shows and controls
 
-- **Master switch:** guard on/off (the override files, like `aug on` / `aug off`).
+- **Master switch:** guard on/off (the override files, like `aug on` / `aug off`; turning on also undoes `"enabled": false` in config.json).
 - **Not built: "pause for N minutes".** The hooks only check that the override file exists, so a timed pause would depend on the dashboard still running to remove it. It needs an expiry that `core.override_reason()` honours.
 - **One card per provider** (Claude now; Codex later; each provider may have different data):
   - Usage bars for the 5-hour and weekly windows, with the warn and stop marks drawn on the bar, the percentage, reset time, source name and how old the reading is.
@@ -46,7 +46,9 @@ Calm, beautiful and fast: one HTML file with inline CSS and a little vanilla JS,
 
 `aug dashboard` opens `http://127.0.0.1:PORT/#c=CODE`. A browser never sends the part after `#`, so the code reaches only the page's script, which removes it from the address bar and POSTs it to `/api/session` for the token. The code works once and expires after 2 minutes. `/api/session` is the only API call without the token header; Host, Origin, JSON and size checks still apply. The token is kept in `sessionStorage`. It is not put in the served page, because anyone who can GET `/` (including other users of the machine) would then have it. A second `aug dashboard` asks the running server for a new code.
 
-On Windows the token file's owner-only protection is what the user profile folder gives it (`0600` has no effect there).
+On Windows the token file's owner-only protection is what the user profile folder gives it (`0600` has no effect there). Verified 2026-12-13, Windows 11, in a folder under `%TEMP%` only: access was SYSTEM, Administrators and the owner. Unverified for the real state folder.
+
+**Verified** 2026-12-13 on Windows 11, Python 3.14, by the tests: switch, refusal while off, stop when switched off, idle stop, code use and expiry, request checks. Measured there: 22.8 MB working set after 90 requests, no measurable idle CPU over 10 s. **Unverified:** macOS, Linux, Python 3.9.
 
 ## Per-provider extension
 

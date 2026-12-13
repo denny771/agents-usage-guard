@@ -1,7 +1,7 @@
 """Local dashboard: a small web server on 127.0.0.1. OFF by default, never imported by the hooks.
 
 It only runs while someone uses it: no autostart, no worker threads, one loop that wakes once a second,
-stops after IDLE_SECONDS without an authenticated request, and stops soon after it is switched off.
+stops after IDLE_SECONDS without use (status polls do not count), and stops soon after it is switched off.
 
 How the page gets the API token: the token is never part of the page or of any URL sent to the server.
 The browser is opened at http://127.0.0.1:PORT/#c=CODE. A browser does not send the part after `#`, so
@@ -226,7 +226,7 @@ def health():
 # ---------- changes ----------
 
 def set_guard(on):
-    """Same switch as `aug on` / `aug off`."""
+    """Like `aug on` / `aug off`; turning on also undoes "enabled": false in config.json."""
     if on:
         for p in core.override_files():
             if os.path.exists(p):
@@ -339,7 +339,9 @@ def uninstall(agent, purge):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
-    allow_reuse_address = os.name != "nt"   # on Windows it would let two programs share the port
+    # never share the port: with reuse on, another program could take some of the calls, token included
+    allow_reuse_address = False
+    allow_reuse_port = False
 
     def __init__(self, port):
         self.stopping = False
@@ -457,7 +459,9 @@ class Handler(BaseHTTPRequestHandler):
         sent = (self.headers.get(TOKEN_HEADER) or "").encode("utf-8", "replace")
         if not hmac.compare_digest(sent, self.server.token.encode()):
             raise ApiError(401, "Missing or wrong token.")
-        self.server.last_used = time.monotonic()
+        # the page's own polling is not use, or a forgotten tab would keep the server running
+        if self.path != "/api/status":
+            self.server.last_used = time.monotonic()
 
     def _body(self):
         if self.headers.get("Transfer-Encoding"):
