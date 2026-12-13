@@ -58,7 +58,7 @@ class CoreTests(InProcess):
         self.config([1])
         self.assertIn("not valid JSON", core.config_warnings()[0])
         self.config({"agents": {"claude": "x", "other": {"warn": 0}}})
-        self.assertEqual(len(core.config_warnings()), 1)
+        self.assertEqual(len(core.config_warnings()), 2)     # claude is not an object; other.warn is out of range
 
     def test_unwritable_target_reports_false(self):
         blocker = os.path.join(self.home, "file")

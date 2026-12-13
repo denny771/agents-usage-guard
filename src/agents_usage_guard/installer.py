@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from . import core
+from . import core, log
 from .adapters import claude as adapter
 
 
@@ -124,6 +124,7 @@ def cleanup_legacy():
 def run_command(command, fake):
     env = dict(os.environ)
     env[core.ENV_FAKE] = fake
+    env[log.ENV_SELFTEST] = "1"              # a made-up 99% must not reach the log or "last hook run"
     env.pop(core.LEGACY_ENV_FAKE, None)
     env.pop(core.ENV_OFF, None)
     env.pop(core.LEGACY_ENV_OFF, None)

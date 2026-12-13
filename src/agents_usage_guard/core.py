@@ -1,6 +1,7 @@
 """Shared logic: paths, config, switches, decision and messages.
 No agent-specific knowledge lives here. Standard library only."""
 import json
+import math
 import os
 import tempfile
 import time
@@ -134,13 +135,33 @@ def config_warnings():
     out = []
     if "warnings" in raw and not isinstance(raw["warnings"], bool):
         out.append("warnings must be true or false (warnings stay on)")
-    for name, a in (raw.get("agents") or {}).items():
+    if "enabled" in raw and not isinstance(raw["enabled"], bool):
+        out.append("enabled must be true or false (the guard stays enabled)")
+    for key, lo, hi, default in (("cache_seconds", 0, 3600, 60), ("fresh_seconds", 30, 86400, 600)):
+        if key in raw and _seconds(raw[key], None, lo, hi) is None:
+            out.append(f"{key} must be a number from {lo} to {hi} ({default} is used)")
+    agents = raw.get("agents", {})
+    if not isinstance(agents, dict):
+        return out + ["agents must be an object (defaults are used)"]
+    effective = load_config()
+    for name, a in agents.items():
         if not isinstance(a, dict):
+            out.append(f"agents.{name} must be an object (defaults are used)")
             continue
+        for key in a:
+            if key not in DEFAULT_AGENT and key != "warn":
+                out.append(f"agents.{name}.{key} is not a known setting (ignored)")
+        if "enabled" in a and not isinstance(a["enabled"], bool):
+            out.append(f"agents.{name}.enabled must be true or false (the agent stays enabled)")
         for key in ("stop_5h", "stop_7d", "warn", "warn_5h", "warn_7d"):
             if key in a and _pct(a[key], None) is None:
                 fallback = "`warn` or the default" if key in ("warn_5h", "warn_7d") else "default"
                 out.append(f"agents.{name}.{key} must be a number from 1 to 100 ({fallback} is used)")
+        e = effective["agents"].get(name)
+        for window in ("5h", "7d") if e and effective["warnings"] else ():
+            if e["warn_" + window] >= e["stop_" + window]:
+                out.append(f"agents.{name}: warn_{window} ({e['warn_' + window]:g}%) is not below stop_{window} "
+                           f"({e['stop_' + window]:g}%), so that warning never shows")
     return out
 
 
@@ -155,16 +176,80 @@ def override_files():
     return [path("override"), os.path.join(legacy_dir(), "override")]
 
 
+MAX_OFF_SECONDS = 7 * 86400     # longest timed switch-off; a later expiry in a file is not believed
+
+
+def read_override(p, now=None):
+    """(kind, until) for one override file.
+    None: no file. 'plain': off until removed (empty or hand-made). 'unreadable': the same, but say so.
+    'timed': off until `until`. 'expired' and 'invalid': the guard is on."""
+    if not os.path.exists(p):
+        return None, None
+    try:
+        if not os.path.isfile(p):
+            return "unreadable", None
+        with open(p, "rb") as f:
+            text = f.read(4096).decode("utf-8-sig", "replace").strip()
+    except OSError:
+        return "unreadable", None
+    # Only a JSON object naming "until" is timed. Everything else is the plain switch.
+    if not (text.startswith("{") and '"until"' in text):
+        return "plain", None
+    # Someone asked for a limited pause. If the end cannot be read, turning the guard back on is the safe
+    # side: a stop is visible and easy to override again, a guard left off for ever is not.
+    now = now or time.time()
+    try:
+        until = json.loads(text)["until"]
+        if type(until) not in (int, float) or not math.isfinite(until) or not 0 < until <= now + MAX_OFF_SECONDS + 60:
+            return "invalid", None
+    except Exception:
+        return "invalid", None
+    return ("timed" if until > now else "expired"), float(until)
+
+
+def set_override(until=None):
+    """Switch the guard off: until removed, or until the epoch `until`. Returns True if written."""
+    p = path("override")
+    if until is not None:
+        return write_json_atomic(p, {"until": until})
+    try:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, "w").close()     # empties a timed one, so it no longer expires
+        return True
+    except OSError:
+        return False
+
+
 def override_reason():
     """Why the guard is switched off right now, or None if it is active."""
     if os.environ.get(ENV_OFF) == "1":
         return f"env {ENV_OFF}=1"
     if os.environ.get(LEGACY_ENV_OFF) == "1":
         return f"env {LEGACY_ENV_OFF}=1 (legacy alias)"
+    timed = None
     for p in override_files():
-        if os.path.exists(p):
+        kind, until = read_override(p)
+        if kind in ("plain", "unreadable"):
             return f"override file {p}"
-    return None
+        if kind == "timed" and (timed is None or until > timed[0]):
+            timed = (until, p)
+    return f"override file {timed[1]}, until {fmt_reset(timed[0])}" if timed else None
+
+
+def override_notes():
+    """(level, text) about override files that do not behave like a plain switch, for `status` and `doctor`."""
+    out = []
+    for p in override_files():
+        kind = read_override(p)[0]
+        if kind == "expired":
+            out.append(("info", f"timed override {p} has expired, so it no longer switches the guard off "
+                                "(`aug on` removes it)"))
+        elif kind == "invalid":
+            out.append(("warn", f"override file {p} has an expiry that cannot be read, so the guard stays ON. "
+                                "Run `aug off --for 2h` again, or empty the file to stay off until you remove it"))
+        elif kind == "unreadable":
+            out.append(("warn", f"override file {p} cannot be read, so the guard stays OFF until it is removed"))
+    return out
 
 
 # ---------- decision and messages ----------
@@ -199,9 +284,11 @@ def evaluate(usage, agent_cfg):
 
 
 def stop_message(details, agent_label="Claude Code"):
+    # A file that is already there while we stop is an expired timed one: creating it again would change nothing.
+    action = "empty" if os.path.exists(path("override")) else "create"
     return (f"Usage guard: {agent_label} is paused to save your remaining quota for chats. "
             + "; ".join(details)
-            + f". To continue anyway, create the file {path('override')} "
+            + f". To continue anyway, {action} the file {path('override')} "
               f"(or set {ENV_OFF}=1) and delete it when done.")
 
 

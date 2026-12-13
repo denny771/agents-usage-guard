@@ -22,6 +22,10 @@
 
 Override file `~/.agents-usage-guard/override` or env `AGENTS_USAGE_GUARD_OFF=1`. Legacy aliases accepted: `~/.claude/usage-guard/override` and `CLAUDE_GUARD_OFF=1`. `aug on` clears all of them. `status` and `doctor` show which switch is active.
 
+An override file is off until removed, unless it is a JSON object with `until` (epoch seconds, written by `aug off --for`), which `core.read_override` expires; a damaged or too distant `until` leaves the guard on and is reported. Read the switch only through `core.override_reason` and set it with `core.set_override`.
+
+`log.py` writes only fixed words and numbers. Never pass it text from a payload, a path, a message or an exception message. Call it after the hook has printed its answer.
+
 ## Tests
 
 - Run: `python -I -m unittest discover -s tests -v`

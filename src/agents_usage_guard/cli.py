@@ -2,10 +2,11 @@
 import argparse
 import json
 import os
+import re
 import sys
 import time
 
-from . import __version__, cloud, core, installer
+from . import __version__, cloud, core, installer, log
 from .adapters import claude as adapter
 from .providers import claude as provider
 
@@ -45,6 +46,8 @@ def cmd_status(args):
         print("guard: OFF (disabled in config)")
     else:
         print("guard: ON")
+    for _, note in core.override_notes():
+        print(f"note: {note}")
     print("warnings: " + ("on" if cfg["warnings"] else "off (the stop limits still apply)"))
     settings = _read_settings()
     for name, a in cfg["agents"].items():
@@ -70,6 +73,8 @@ def cmd_on(args):
         if os.path.exists(p):
             os.remove(p)
             removed.append(p)
+    if removed:
+        log.switch_event("on")
     print("Guard ON. Removed: " + ", ".join(removed) if removed else "Guard ON (no override file was set).")
     for var in (core.ENV_OFF, core.LEGACY_ENV_OFF):
         if os.environ.get(var) == "1":
@@ -77,11 +82,49 @@ def cmd_on(args):
     return 0
 
 
+def _duration(text):
+    """'2h', '90m' or '1h30m' as seconds."""
+    m = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?", text.strip().lower())
+    seconds = int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 if m else 0
+    if not 0 < seconds <= core.MAX_OFF_SECONDS:
+        raise argparse.ArgumentTypeError(f"use e.g. 90m, 2h or 1h30m, up to {core.MAX_OFF_SECONDS // 3600}h")
+    return seconds
+
+
+def _installed_reads_expiry():
+    """False if the installed hooks run an older copy, for which a timed override file would never expire."""
+    p = os.path.join(installer.app_dir(), "agents_usage_guard", "core.py")
+    if not os.path.exists(p):
+        return True
+    try:
+        with open(p, encoding="utf-8") as f:
+            return "def read_override" in f.read()
+    except Exception:
+        return False
+
+
 def cmd_off(args):
     p = core.path("override")
-    os.makedirs(os.path.dirname(p), exist_ok=True)
-    open(p, "a").close()
-    print(f"Guard OFF: created {p}. Run `aug on` to turn it back on.")
+    seconds = args.duration
+    if seconds and not _installed_reads_expiry():
+        print("The installed guard is older and would stay off until `aug on`. Run `python install.py` first. "
+              "Nothing was changed.", file=sys.stderr)
+        return 1
+    until = time.time() + seconds if seconds else None
+    if not core.set_override(until):
+        print(f"Could not write {p}. The guard was not switched off.", file=sys.stderr)
+        return 1
+    log.switch_event("off", seconds // 60 if seconds else None)
+    if not seconds:
+        print(f"Guard OFF: created {p}. Run `aug on` to turn it back on.")
+        return 0
+    print(f"Guard OFF until {core.fmt_reset(until)}; it then turns itself back on. Run `aug on` to end it sooner.")
+    for other in core.override_files()[1:]:
+        if core.read_override(other)[0] in ("plain", "unreadable", "timed"):
+            print(f"Note: {other} also switches the guard off and may outlast this; `aug on` removes it.")
+    for var in (core.ENV_OFF, core.LEGACY_ENV_OFF):
+        if os.environ.get(var) == "1":
+            print(f"Note: {var}=1 is set in this environment and does not expire.")
     return 0
 
 
@@ -195,13 +238,34 @@ def cmd_doctor(args):
         line("ok", f"state dir writable: {core.state_dir()}")
     except Exception:
         line("fail", f"state dir not writable: {core.state_dir()}")
-    for w in core.config_warnings():
+    problems = core.config_warnings()
+    for w in problems:
         line("warn", w)
+    if not problems:
+        line("ok", "config.json is valid")
     if not cfg["warnings"]:
         line("ok", "warnings: off (the stop limits still apply)")
     reason = core.override_reason()
-    line("warn" if reason else "ok", f"switch: OFF via {reason}" if reason else "switch: guard is ON")
+    if reason:
+        line("warn", f"switch: OFF via {reason}")
+    elif not cfg["enabled"] or not cfg["agents"]["claude"]["enabled"]:
+        line("warn", "switch: OFF (disabled in config)")
+    else:
+        line("ok", "switch: guard is ON")
+    for level, note in core.override_notes():
+        line(level, note)
     line("ok" if os.path.exists(installer.aug_script()) else "warn", f"app installed at {installer.app_dir()}")
+
+    runs = {mode: log.last_run(mode) for mode in adapter.MODES}
+    seen = ", ".join(f"{m} {_age(t, now)[:-4] + ' ago' if t else 'never'}" for m, t in runs.items())
+    if runs["prompt"] or runs["pretool"]:
+        line("ok", f"last hook run: {seen} (to the nearest minute)")
+    else:
+        line("warn", "no hook run recorded yet: start a new Claude Code session, send a prompt, then check again")
+    try:
+        line("info", f"log: {log.log_path()} ({os.path.getsize(log.log_path())} bytes)")
+    except OSError:
+        line("info", f"log: no events yet ({log.log_path()})")
 
     settings = _read_settings()
     if settings is None:
@@ -210,6 +274,10 @@ def cmd_doctor(args):
         cmds = adapter.installed_commands(settings)
         if not cmds:
             line("warn", "no hooks installed in Claude settings.json (run install)")
+        else:
+            for event in ("UserPromptSubmit", "PreToolUse", "PostToolUse"):
+                if event not in [e for e, _ in cmds]:
+                    line("warn", f"{event}: hook is missing (run install)")
         for event, c in cmds:
             if adapter.LEGACY_HOOK_MARK in c:
                 line("warn", f"{event}: legacy entry from the prototype; run install to migrate")
@@ -258,7 +326,10 @@ def build_parser():
     sub.add_parser("usage", help="print current usage as JSON (or 'unknown')").set_defaults(fn=cmd_usage)
     sub.add_parser("status", help="show switch, thresholds and usage").set_defaults(fn=cmd_status)
     sub.add_parser("on", help="turn the guard on (remove override files)").set_defaults(fn=cmd_on)
-    sub.add_parser("off", help="turn the guard off (create override file)").set_defaults(fn=cmd_off)
+    off = sub.add_parser("off", help="turn the guard off (create override file)")
+    off.add_argument("--for", dest="duration", type=_duration, metavar="TIME",
+                     help="turn back on by itself after this long, e.g. 90m, 2h or 1h30m")
+    off.set_defaults(fn=cmd_off)
     s = sub.add_parser("set", help="change a setting, e.g. aug set claude 5h 70")
     s.add_argument("agent", choices=core.AGENTS)
     s.add_argument("key", choices=sorted(KEYS))

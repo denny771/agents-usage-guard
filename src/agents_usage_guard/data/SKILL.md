@@ -32,4 +32,4 @@ If `aug usage` says `"warnings": false` or `unknown (warnings off)`, the user tu
 
 If a tool call is denied with a "Usage guard" message, stop at once and report it to the user. Don't retry.
 
-The user can override the guard for urgent work by creating `~/.agents-usage-guard/override` or setting `AGENTS_USAGE_GUARD_OFF=1`. Never create the override yourself unless the user asks you to.
+The user can override the guard for urgent work by creating `~/.agents-usage-guard/override` or setting `AGENTS_USAGE_GUARD_OFF=1`, or for a limited time with `aug off --for 2h`. Never create the override yourself unless the user asks you to.
